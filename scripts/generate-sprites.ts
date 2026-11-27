@@ -14,8 +14,8 @@ const GRID = 32;
 const SCALE = 16;
 const SIZE = GRID * SCALE;
 
-// 90 frames @ 30fps (33ms delay) = 3.0-second calm, unhurried loop (3x slower!)
-const TOTAL_FRAMES = 90;
+// 48 frames @ 30fps (33ms delay) = 1.6-second snappy pixel-art loop
+const TOTAL_FRAMES = 48;
 const DELAY_MS = 33;
 
 type RGBA = [number, number, number, number];
@@ -211,13 +211,13 @@ function generateAll(): void {
       return g;
     },
 
-    // 3. gemini_thinking: Stationary > arrow + 3 square pixel blocks doing a slow pixel wave
+    // 3. gemini_thinking: Stationary > arrow + 3 square pixel blocks doing a brisk 2x wave
     gemini_thinking: (t) => {
       const g = new PixelGrid();
       g.drawGeminiArrow(11, 7, false, t);
       const colors = [C.cyan, C.violet, C.pink];
       for (let i = 0; i < 3; i++) {
-        const lift = Math.round(Math.max(0, Math.sin(t * Math.PI * 2 - i * 1.1)) * 2);
+        const lift = Math.round(Math.max(0, Math.sin(t * Math.PI * 4 - i * 1.15)) * 3);
         g.rect(9 + i * 6, 23 - lift, 2, 2, colors[i]);
       }
       return g;
@@ -249,7 +249,7 @@ function generateAll(): void {
         '..X..X..',
         '........',
       ];
-      const gear = Math.floor(f / 10) % 2 === 0 ? gear0 : gear1;
+      const gear = Math.floor(f / 6) % 2 === 0 ? gear0 : gear1;
       g.drawPattern(18, 11, gear, { X: C.emerald });
       return g;
     },

@@ -60,6 +60,7 @@ export interface DiscordActivityButton {
 }
 
 export interface DiscordActivityPayload {
+  name: string;
   details: string;
   state: string;
   startTimestamp: number;
