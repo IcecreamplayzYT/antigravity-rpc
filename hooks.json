@@ -1,0 +1,57 @@
+{
+  "gemini-rpc": {
+    "enabled": true,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "gemini-rpc hook --client antigravity --event SessionStart",
+        "timeout": 3
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "gemini-rpc hook --client antigravity --event PreInvocation",
+        "timeout": 3
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "gemini-rpc hook --client antigravity --event PreToolUse",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "gemini-rpc hook --client antigravity --event PostToolUse",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "gemini-rpc hook --client antigravity --event PostInvocation",
+        "timeout": 3
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "gemini-rpc hook --client antigravity --event Stop",
+        "timeout": 3
+      }
+    ]
+  }
+}

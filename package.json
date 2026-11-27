@@ -1,0 +1,57 @@
+{
+  "name": "antigravity-rpc",
+  "version": "1.1.0",
+  "description": "One-command Discord Rich Presence for Antigravity and Gemini CLI with 30fps animated sprites. Inspired by rar-file/claude-rpc.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "bin": {
+    "gemini-rpc": "./dist/cli.js",
+    "antigravity-rpc": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "assets",
+    ".agents",
+    ".gemini",
+    "plugin.json",
+    "install.ps1",
+    "install.sh",
+    "README.md"
+  ],
+  "scripts": {
+    "prepare": "tsc",
+    "build": "tsc",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "generate:sprites": "tsx scripts/generate-sprites.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/IcecreamplayzYT/antigravity-rpc.git"
+  },
+  "keywords": [
+    "antigravity",
+    "gemini-cli",
+    "discord",
+    "rich-presence",
+    "rpc"
+  ],
+  "author": "IcecreamplayzYT (inspired by rar-file/claude-rpc)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "@xhayper/discord-rpc": "^1.2.2",
+    "commander": "^12.1.0",
+    "picocolors": "^1.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "gifenc": "^1.0.3",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

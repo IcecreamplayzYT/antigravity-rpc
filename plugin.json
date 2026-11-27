@@ -1,0 +1,9 @@
+{
+  "name": "antigravity-rpc",
+  "version": "1.1.0",
+  "description": "Discord Rich Presence for Antigravity and Gemini CLI with 30fps animated sprites. Inspired by rar-file/claude-rpc.",
+  "skills": [
+    ".agents/skills/gemini-rpc"
+  ],
+  "hooks": "hooks.json"
+}
