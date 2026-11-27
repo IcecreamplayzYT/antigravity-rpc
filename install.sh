@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-echo "Installing Antigravity RPC..."
+echo "Installing antigrav-rpc..."
 npm install -g git+https://github.com/IcecreamplayzYT/antigravity-rpc.git
-gemini-rpc setup
-gemini-rpc start
-echo "Done! Antigravity Discord Rich Presence is live."
+antigrav-rpc setup
+antigrav-rpc start
+echo "Done! Discord Rich Presence is live."

@@ -22,7 +22,7 @@ export const DEFAULT_CONFIG: RpcConfig = {
   clearTimeoutMinutes: 30,
   autoStartDaemon: true,
   assetBaseUrl: DEFAULT_ASSET_BASE_URL,
-  buttonLabel: 'Install Antigravity RPC ->',
+  buttonLabel: 'Install antigrav-rpc',
   buttonUrl: DEFAULT_REPO_URL,
   weeklyTokenLimit: 0, // Optional token cap to show %; when 0, formats compact token count
 };

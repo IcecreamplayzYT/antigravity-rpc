@@ -1,9 +1,17 @@
 {
-  "name": "antigravity-rpc",
-  "version": "1.1.0",
-  "description": "Discord Rich Presence for Antigravity and Gemini CLI with 30fps animated sprites. Inspired by rar-file/claude-rpc.",
-  "skills": [
-    ".agents/skills/gemini-rpc"
-  ],
-  "hooks": "hooks.json"
+  "name": "antigrav-rpc",
+  "displayName": "Antigravity Discord RPC",
+  "description": "Shows live Antigravity and Gemini CLI activity on your Discord profile.",
+  "logo": "assets/logo.svg",
+  "version": "1.3.1",
+  "author": {
+    "name": "IcecreamplayzYT",
+    "url": "https://github.com/IcecreamplayzYT"
+  },
+  "repository": "https://github.com/IcecreamplayzYT/antigravity-rpc",
+  "suggestedPrompts": [
+    "Check my Discord Rich Presence status",
+    "Update my Discord status to Swarm Mode",
+    "Start Antigravity Discord Rich Presence"
+  ]
 }

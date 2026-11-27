@@ -68,6 +68,9 @@ describe('state, scanner & Discord activity formatting', () => {
     expect(slot0?.largeImageKey).toBe(`${DEFAULT_ASSET_BASE_URL}/gemini_coding.gif`);
     expect(slot0?.largeImageText).toBe('Cookin Code · Gemini 4 Carbon · Effort: Med');
     expect((slot0 as unknown as Record<string, unknown>).smallImageKey).toBeUndefined();
+    expect(slot0?.buttons).toEqual([
+      { label: 'Install antigrav-rpc', url: 'https://github.com/IcecreamplayzYT/antigravity-rpc' },
+    ]);
 
     const slot1 = buildDiscordActivity(state, DEFAULT_CONFIG, now, 1, 5400, 12_500_000);
     expect(slot1?.details).toBe('1h 30m total session time');

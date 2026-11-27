@@ -57,7 +57,7 @@ program
       const saved = saveConfig({
         clientId: opts.clientId || current.clientId || DEFAULT_CLIENT_ID,
         assetBaseUrl: opts.assetBaseUrl || DEFAULT_ASSET_BASE_URL,
-        buttonLabel: 'Install Antigravity RPC ->',
+        buttonLabel: 'Install antigrav-rpc',
         buttonUrl: 'https://github.com/IcecreamplayzYT/antigravity-rpc',
         ...(opts.weeklyLimit ? { weeklyTokenLimit: Number(opts.weeklyLimit) || 0 } : {}),
       });

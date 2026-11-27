@@ -1,12 +1,13 @@
 {
-  "name": "antigravity-rpc",
-  "version": "1.3.0",
-  "description": "One-command Discord Rich Presence for Antigravity and Gemini CLI with 30fps animated sprites. Inspired by rar-file/claude-rpc.",
+  "name": "antigrav-rpc",
+  "version": "1.3.1",
+  "description": "Discord Rich Presence for Antigravity and Gemini CLI. Inspired by rar-file/claude-rpc.",
   "type": "module",
   "main": "./dist/index.js",
   "bin": {
-    "gemini-rpc": "./dist/cli.js",
-    "antigravity-rpc": "./dist/cli.js"
+    "antigrav-rpc": "./dist/cli.js",
+    "antigravity-rpc": "./dist/cli.js",
+    "gemini-rpc": "./dist/cli.js"
   },
   "files": [
     "dist",
