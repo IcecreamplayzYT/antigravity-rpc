@@ -14,8 +14,8 @@ const GRID = 32;
 const SCALE = 16;
 const SIZE = GRID * SCALE;
 
-// 48 frames @ 30fps (33ms delay) = 1.6-second snappy pixel-art loop
-const TOTAL_FRAMES = 48;
+// 42 frames @ 30fps (33ms delay) = 1.4-second seamless smooth loop
+const TOTAL_FRAMES = 42;
 const DELAY_MS = 33;
 
 type RGBA = [number, number, number, number];
@@ -120,6 +120,32 @@ class PixelGrid {
     }
   }
 
+  // Optional fine-grained pixel-square overlays drawn in 512x512 space for silky 1px motion without 16px grid-snapping jumps
+  private fineRects: Array<{ x: number; y: number; w: number; h: number; color: RGBA; alpha: number }> = [];
+
+  /** Draws a crisp square block at exact 512x512 coordinates so motion is 1px-smooth instead of 16px-jumpy. */
+  fineBlock(px: number, py: number, w: number, h: number, color: RGBA, alpha = 1): void {
+    this.fineRects.push({ x: Math.round(px), y: Math.round(py), w: Math.round(w), h: Math.round(h), color, alpha });
+  }
+
+  /** Draws a pixel-art sprite pattern with crisp SCALE x SCALE square blocks at smooth 1px coordinates. */
+  finePattern(
+    px: number,
+    py: number,
+    rows: string[],
+    palette: Record<string, RGBA>,
+    alpha = 1
+  ): void {
+    for (let y = 0; y < rows.length; y++) {
+      for (let x = 0; x < rows[y].length; x++) {
+        const ch = rows[y][x];
+        if (ch !== '.' && palette[ch]) {
+          this.fineBlock(px + x * SCALE, py + y * SCALE, SCALE, SCALE, palette[ch], alpha);
+        }
+      }
+    }
+  }
+
   toScaledRgba(): Uint8Array {
     const buf = new Uint8Array(SIZE * SIZE * 4);
     for (let gy = 0; gy < GRID; gy++) {
@@ -138,6 +164,24 @@ class PixelGrid {
         }
       }
     }
+
+    for (const r of this.fineRects) {
+      if (r.alpha <= 0) continue;
+      const x0 = Math.max(0, r.x);
+      const y0 = Math.max(0, r.y);
+      const x1 = Math.min(SIZE, r.x + r.w);
+      const y1 = Math.min(SIZE, r.y + r.h);
+      for (let py = y0; py < y1; py++) {
+        for (let px = x0; px < x1; px++) {
+          const idx = (py * SIZE + px) << 2;
+          buf[idx] = clampByte(lerp(buf[idx], r.color[0], r.alpha));
+          buf[idx + 1] = clampByte(lerp(buf[idx + 1], r.color[1], r.alpha));
+          buf[idx + 2] = clampByte(lerp(buf[idx + 2], r.color[2], r.alpha));
+          buf[idx + 3] = 255;
+        }
+      }
+    }
+
     return buf;
   }
 }
@@ -211,14 +255,16 @@ function generateAll(): void {
       return g;
     },
 
-    // 3. gemini_thinking: Stationary > arrow + 3 square pixel blocks doing a brisk 2x wave
+    // 3. gemini_thinking: Stationary > arrow + 3 crisp pixel squares gliding & pulsing smoothly (zero 16px jumps!)
     gemini_thinking: (t) => {
       const g = new PixelGrid();
       g.drawGeminiArrow(11, 7, false, t);
       const colors = [C.cyan, C.violet, C.pink];
       for (let i = 0; i < 3; i++) {
-        const lift = Math.round(Math.max(0, Math.sin(t * Math.PI * 4 - i * 1.15)) * 3);
-        g.rect(9 + i * 6, 23 - lift, 2, 2, colors[i]);
+        const wave = Math.sin(t * Math.PI * 2 - i * 1.05);
+        const dy = wave * 16; // Smooth 1px-precision sine wave in 512x512 space
+        const alpha = 0.35 + 0.65 * (0.5 + 0.5 * wave); // Smooth idle-style fade pulse
+        g.fineBlock((9 + i * 6) * SCALE, 22 * SCALE - dy, 2 * SCALE, 2 * SCALE, colors[i], alpha);
       }
       return g;
     },
@@ -254,7 +300,7 @@ function generateAll(): void {
       return g;
     },
 
-    // 5. gemini_searching: Stationary > arrow + pixel magnifying glass gliding calmly
+    // 5. gemini_searching: Stationary > arrow + pixel magnifying glass gliding smoothly
     gemini_searching: (t) => {
       const g = new PixelGrid();
       g.drawGeminiArrow(5, 10, false, t);
@@ -267,9 +313,9 @@ function generateAll(): void {
         '....XX',
         '.....XX',
       ];
-      const dx = Math.round(Math.cos(t * Math.PI * 2) * 2);
-      const dy = Math.round(Math.sin(t * Math.PI * 2) * 2);
-      g.drawPattern(19 + dx, 12 + dy, glass, { X: C.amber });
+      const dx = Math.cos(t * Math.PI * 2) * 28;
+      const dy = Math.sin(t * Math.PI * 2) * 28;
+      g.finePattern(19 * SCALE + dx, 12 * SCALE + dy, glass, { X: C.amber });
       return g;
     },
 
@@ -303,25 +349,25 @@ function generateAll(): void {
       return g;
     },
 
-    // 7. gemini_swarm: Stationary > arrow + 3 pixel bees drifting calmly
+    // 7. gemini_swarm: Stationary > arrow + 3 pixel bees gliding smoothly
     gemini_swarm: (t, f) => {
       const g = new PixelGrid();
       g.drawGeminiArrow(9, 11, false, t);
       const beeUp = ['..WW..', '.YYYY.', 'YBYBYB', '.YYYY.'];
       const beeDown = ['......', 'WYYYYW', 'YBYBYB', '.YYYY.'];
       const beePal = { W: C.wing, Y: C.beeYellow, B: C.beeStripe };
-      const sprite = Math.floor(f / 6) % 2 === 0 ? beeUp : beeDown;
+      const sprite = Math.floor(f / 4) % 2 === 0 ? beeUp : beeDown;
 
-      const b1x = 20 + Math.round(Math.cos(t * Math.PI * 2) * 2);
-      const b1y = 5 + Math.round(Math.sin(t * Math.PI * 2) * 1);
-      const b2x = 3 + Math.round(Math.sin(t * Math.PI * 2) * 2);
-      const b2y = 23 + Math.round(Math.cos(t * Math.PI * 2) * 1);
-      const b3x = 21 + Math.round(Math.sin(t * Math.PI * 2 + 2) * 2);
-      const b3y = 22 + Math.round(Math.cos(t * Math.PI * 2 + 2) * 1);
+      const b1x = 20 * SCALE + Math.cos(t * Math.PI * 2) * 26;
+      const b1y = 5 * SCALE + Math.sin(t * Math.PI * 2) * 16;
+      const b2x = 3 * SCALE + Math.sin(t * Math.PI * 2) * 26;
+      const b2y = 23 * SCALE + Math.cos(t * Math.PI * 2) * 16;
+      const b3x = 21 * SCALE + Math.sin(t * Math.PI * 2 + 2.1) * 24;
+      const b3y = 22 * SCALE + Math.cos(t * Math.PI * 2 + 2.1) * 16;
 
-      g.drawPattern(b1x, b1y, sprite, beePal);
-      g.drawPattern(b2x, b2y, sprite, beePal);
-      g.drawPattern(b3x, b3y, sprite, beePal);
+      g.finePattern(b1x, b1y, sprite, beePal);
+      g.finePattern(b2x, b2y, sprite, beePal);
+      g.finePattern(b3x, b3y, sprite, beePal);
       return g;
     },
 

@@ -13,7 +13,7 @@ import { CONFIG_FILE, STATE_FILE, STATS_FILE } from './paths.js';
 
 export const DEFAULT_CLIENT_ID = '1575934186941063168';
 export const DEFAULT_ASSET_BASE_URL =
-  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.2.1/assets/sprites';
+  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.2.2/assets/sprites';
 export const DEFAULT_REPO_URL = 'https://github.com/IcecreamplayzYT/antigravity-rpc';
 
 export const DEFAULT_CONFIG: RpcConfig = {
