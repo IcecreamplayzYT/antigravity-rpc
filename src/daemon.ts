@@ -23,6 +23,18 @@ export async function runDaemon(): Promise<void> {
   }
 
   fs.mkdirSync(STATE_DIR, { recursive: true });
+  // Single-instance guard: if another daemon already holds a live PID, exit cleanly to avoid duplicate IPC sockets
+  try {
+    if (fs.existsSync(DAEMON_PID_FILE)) {
+      const existingPid = Number(fs.readFileSync(DAEMON_PID_FILE, 'utf8').trim());
+      if (Number.isFinite(existingPid) && existingPid > 0 && existingPid !== process.pid) {
+        process.kill(existingPid, 0);
+        process.exit(0);
+      }
+    }
+  } catch {
+    // Stale PID file; safe to claim
+  }
   fs.writeFileSync(DAEMON_PID_FILE, String(process.pid), 'utf8');
 
   let client: Client | null = null;
