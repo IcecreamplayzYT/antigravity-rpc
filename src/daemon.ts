@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Client } from '@xhayper/discord-rpc';
 import { DAEMON_LOG_FILE, DAEMON_PID_FILE, STATE_DIR, STATE_FILE } from './paths.js';
-import { buildDiscordActivity, loadConfig, loadState, loadStats, recordActiveSeconds } from './state.js';
+import { buildDiscordActivity, loadConfig, loadState, saveStats, updateState } from './state.js';
+import { scanAntigravityHistory } from './scanner.js';
 
 function log(message: string): void {
   const line = `[${new Date().toISOString()}] ${message}\n`;
@@ -55,15 +56,45 @@ export async function runDaemon(): Promise<void> {
   process.on('SIGINT', () => void cleanup());
   process.on('SIGTERM', () => void cleanup());
 
-  const pushActivity = async () => {
+  const syncAndPush = async () => {
     if (!client || !connected) return;
     const now = Date.now();
     const currentConfig = loadConfig();
-    const state = loadState(STATE_FILE);
-    const stats = loadStats();
-    // Subtitle 1 rotates every 15 seconds (15,000 ms)
+    const scanned = scanAntigravityHistory(now);
+    saveStats({
+      totalActiveSeconds: scanned.totalActiveSeconds,
+      weeklyTokens: scanned.weeklyTokens,
+      lastTickAt: now,
+    });
+
+    let state = loadState(STATE_FILE);
+    // Sync live model & effort from latest transcript whenever user switches models
+    if (
+      scanned.latestModel &&
+      (scanned.latestModel !== state.model ||
+        (scanned.latestEffort && scanned.latestEffort !== state.effort))
+    ) {
+      state = {
+        ...state,
+        model: scanned.latestModel,
+        ...(scanned.latestEffort ? { effort: scanned.latestEffort } : {}),
+      };
+      // Persist model without resetting updatedAt idle timer
+      updateState({
+        model: state.model,
+        effort: state.effort,
+      });
+    }
+
     const cycleSlot = Math.floor(now / 15_000);
-    const activity = buildDiscordActivity(state, currentConfig, now, cycleSlot, stats.totalActiveSeconds);
+    const activity = buildDiscordActivity(
+      state,
+      currentConfig,
+      now,
+      cycleSlot,
+      scanned.totalActiveSeconds,
+      scanned.weeklyTokens
+    );
 
     const payloadJson = JSON.stringify(activity);
     if (payloadJson === lastPayloadJson) return;
@@ -89,7 +120,7 @@ export async function runDaemon(): Promise<void> {
           retryDelayMs = 2000;
           lastPayloadJson = '';
           log('Connected to Discord RPC');
-          void pushActivity();
+          void syncAndPush();
         });
         client.on('disconnected', () => {
           connected = false;
@@ -97,10 +128,9 @@ export async function runDaemon(): Promise<void> {
         });
 
         await client.login();
-        // Tick every 15s: record cumulative session time and rotate subtitle 1
+        // Tick every 15s to rotate Subtitle 1 across Task -> Total Session Time -> Weekly Usage
         while (connected && !shuttingDown) {
-          recordActiveSeconds(15);
-          await pushActivity();
+          await syncAndPush();
           await new Promise((r) => setTimeout(r, 15_000));
         }
       } catch (err) {
@@ -116,12 +146,11 @@ export async function runDaemon(): Promise<void> {
     }
   };
 
-  // Watch state file for instant updates when state/task/model changes
   const watchDir = path.dirname(STATE_FILE);
   fs.mkdirSync(watchDir, { recursive: true });
   fs.watch(watchDir, (_eventType, filename) => {
     if (filename === path.basename(STATE_FILE)) {
-      void pushActivity();
+      void syncAndPush();
     }
   });
 

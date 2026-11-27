@@ -9,213 +9,146 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const OUT_DIR = path.resolve(__dirname, '..', 'assets', 'sprites');
 
-const SIZE = 512;
-const TOTAL_FRAMES = 30; // True 30 frames per 1-second seamless loop
-const DELAY_MS = 33; // ~30fps
+// Strict 32x32 pixel-art grid scaled 16x nearest-neighbor -> 512x512 crisp pixel art!
+const GRID = 32;
+const SCALE = 16;
+const SIZE = GRID * SCALE;
+
+// 90 frames @ 30fps (33ms delay) = 3.0-second calm, unhurried loop (3x slower!)
+const TOTAL_FRAMES = 90;
+const DELAY_MS = 33;
 
 type RGBA = [number, number, number, number];
-
-function lerp(a: number, b: number, t: number): number {
-  return a + (b - a) * t;
-}
 
 function clampByte(n: number): number {
   return Math.max(0, Math.min(255, Math.round(n)));
 }
 
-/** Signed distance to a rounded rectangle centered at (SIZE/2, SIZE/2). */
-function sdRoundedBox(px: number, py: number, halfW: number, halfH: number, r: number): number {
-  const dx = Math.abs(px - SIZE / 2) - (halfW - r);
-  const dy = Math.abs(py - SIZE / 2) - (halfH - r);
-  const outDist = Math.hypot(Math.max(dx, 0), Math.max(dy, 0));
-  const inDist = Math.min(Math.max(dx, dy), 0);
-  return outDist + inDist - r;
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
 }
 
-class SmoothCanvas {
-  readonly data = new Uint8Array(SIZE * SIZE * 4);
+class PixelGrid {
+  // Pure flat dark background (#0D1117) - zero radial circles, zero borders!
+  // Discord natively rounds the outer corners of largeImageKey.
+  private readonly bg: RGBA = [13, 17, 23, 255];
+  private grid: RGBA[][];
 
-  /** Renders a smooth anti-aliased rounded card matching Discord's corner radius. */
-  drawRoundedCard(borderColor: RGBA, glowStrength = 1): void {
-    const cornerRadius = 72; // Matches Discord's rounded-square Rich Presence crop
-    const halfBox = SIZE / 2 - 4;
-
-    for (let y = 0; y < SIZE; y++) {
-      for (let x = 0; x < SIZE; x++) {
-        const d = sdRoundedBox(x + 0.5, y + 0.5, halfBox, halfBox, cornerRadius);
-        const idx = (y * SIZE + x) << 2;
-
-        if (d > 1.5) {
-          // Outer background matching Discord dark surface so corners blend seamlessly
-          this.data[idx] = 11;
-          this.data[idx + 1] = 15;
-          this.data[idx + 2] = 25;
-          this.data[idx + 3] = 255;
-          continue;
-        }
-
-        // Subtle radial gradient inside card
-        const nx = (x - SIZE / 2) / (SIZE / 2);
-        const ny = (y - SIZE / 2) / (SIZE / 2);
-        const radial = Math.max(0, 1 - Math.hypot(nx, ny) * 0.65);
-        let r = 12 + radial * 10;
-        let g = 17 + radial * 12;
-        let b = 30 + radial * 18;
-
-        // Smooth anti-aliased inner accent border (4px thick)
-        if (d >= -5.5 && d <= 1.0) {
-          const borderAlpha = Math.max(0, Math.min(1, 1 - Math.abs(d + 2.2) / 3.2)) * glowStrength;
-          r = lerp(r, borderColor[0], borderAlpha);
-          g = lerp(g, borderColor[1], borderAlpha);
-          b = lerp(b, borderColor[2], borderAlpha);
-        }
-
-        this.data[idx] = clampByte(r);
-        this.data[idx + 1] = clampByte(g);
-        this.data[idx + 2] = clampByte(b);
-        this.data[idx + 3] = 255;
-      }
-    }
+  constructor() {
+    this.grid = Array.from({ length: GRID }, () =>
+      Array.from({ length: GRID }, () => [...this.bg] as RGBA)
+    );
   }
 
-  fillSolid(color: RGBA): void {
-    for (let i = 0; i < SIZE * SIZE; i++) {
-      const idx = i << 2;
-      this.data[idx] = color[0];
-      this.data[idx + 1] = color[1];
-      this.data[idx + 2] = color[2];
-      this.data[idx + 3] = color[3];
-    }
-  }
-
-  blendPixel(x: number, y: number, color: RGBA, alphaScale = 1): void {
+  set(x: number, y: number, color: RGBA, alpha = 1): void {
     const ix = Math.round(x);
     const iy = Math.round(y);
-    if (ix < 0 || ix >= SIZE || iy < 0 || iy >= SIZE) return;
-    const a = (color[3] / 255) * alphaScale;
-    if (a <= 0) return;
-    const idx = (iy * SIZE + ix) << 2;
-    this.data[idx] = clampByte(lerp(this.data[idx], color[0], a));
-    this.data[idx + 1] = clampByte(lerp(this.data[idx + 1], color[1], a));
-    this.data[idx + 2] = clampByte(lerp(this.data[idx + 2], color[2], a));
-    this.data[idx + 3] = 255;
+    if (ix < 0 || ix >= GRID || iy < 0 || iy >= GRID || alpha <= 0) return;
+    if (alpha >= 0.99) {
+      this.grid[iy][ix] = [color[0], color[1], color[2], 255];
+      return;
+    }
+    const cur = this.grid[iy][ix];
+    this.grid[iy][ix] = [
+      clampByte(lerp(cur[0], color[0], alpha)),
+      clampByte(lerp(cur[1], color[1], alpha)),
+      clampByte(lerp(cur[2], color[2], alpha)),
+      255,
+    ];
   }
 
-  fillRect(x: number, y: number, w: number, h: number, color: RGBA, alphaScale = 1): void {
-    const x0 = Math.max(0, Math.round(x));
-    const y0 = Math.max(0, Math.round(y));
-    const x1 = Math.min(SIZE, Math.round(x + w));
-    const y1 = Math.min(SIZE, Math.round(y + h));
-    for (let py = y0; py < y1; py++) {
-      for (let px = x0; px < x1; px++) {
-        this.blendPixel(px, py, color, alphaScale);
+  rect(x: number, y: number, w: number, h: number, color: RGBA, alpha = 1): void {
+    for (let dy = 0; dy < h; dy++) {
+      for (let dx = 0; dx < w; dx++) {
+        this.set(x + dx, y + dy, color, alpha);
       }
     }
   }
 
-  fillCircle(cx: number, cy: number, radius: number, color: RGBA, alphaScale = 1): void {
-    const x0 = Math.max(0, Math.floor(cx - radius - 1));
-    const y0 = Math.max(0, Math.floor(cy - radius - 1));
-    const x1 = Math.min(SIZE - 1, Math.ceil(cx + radius + 1));
-    const y1 = Math.min(SIZE - 1, Math.ceil(cy + radius + 1));
-    for (let py = y0; py <= y1; py++) {
-      for (let px = x0; px <= x1; px++) {
-        const dist = Math.hypot(px + 0.5 - cx, py + 0.5 - cy) - radius;
-        if (dist <= 0.8) {
-          const aa = Math.max(0, Math.min(1, 0.8 - dist));
-          this.blendPixel(px, py, color, alphaScale * aa);
-        }
-      }
-    }
-  }
-
-  drawPixelArt(
+  drawPattern(
     ox: number,
     oy: number,
-    scale: number,
     rows: string[],
     palette: Record<string, RGBA>,
-    alphaScale = 1
+    alpha = 1
   ): void {
     for (let y = 0; y < rows.length; y++) {
       for (let x = 0; x < rows[y].length; x++) {
         const ch = rows[y][x];
         if (ch !== '.' && palette[ch]) {
-          this.fillRect(ox + x * scale, oy + y * scale, scale, scale, palette[ch], alphaScale);
+          this.set(ox + x, oy + y, palette[ch], alpha);
         }
       }
     }
   }
 
-  /** Draws the official Gemini CLI pixel `>` arrow with smooth animated gradient wave. */
-  drawGeminiArrow(ox: number, oy: number, scale: number, dim = false, phase = 0): void {
+  /**
+   * Stationary official Gemini CLI pixel `>` arrow (NO bouncing!)
+   * with a slow, calm gradient shimmer over the 3-second loop.
+   */
+  drawGeminiArrow(ox: number, oy: number, dim = false, phase = 0): void {
     const arrow = [
-      'XXX........',
-      '.XXX.......',
-      '..XXX......',
-      '...XXX.....',
-      '....XXX....',
-      '.....XXX...',
-      '....XXX....',
-      '...XXX.....',
-      '..XXX......',
-      '.XXX.......',
-      'XXX........',
+      'XXX.....',
+      '.XXX....',
+      '..XXX...',
+      '...XXX..',
+      '....XXX.',
+      '.....XXX',
+      '....XXX.',
+      '...XXX..',
+      '..XXX...',
+      '.XXX....',
+      'XXX.....',
     ];
     for (let y = 0; y < arrow.length; y++) {
       for (let x = 0; x < arrow[y].length; x++) {
         if (arrow[y][x] === 'X') {
-          const wave = 0.5 + 0.5 * Math.sin((x / 10 + phase) * Math.PI * 2);
+          const wave = 0.5 + 0.5 * Math.sin((x / 8 - phase) * Math.PI * 2);
           const v = y / 10;
-          let r = 56 + wave * 155 + v * 25;
-          let g = 195 - wave * 95 - v * 20;
-          let b = 250 - v * 55;
+          let r = 56 + wave * 145 + v * 25;
+          let g = 190 - wave * 90 - v * 20;
+          let b = 248 - v * 50;
           if (dim) {
-            r *= 0.45;
-            g *= 0.45;
-            b *= 0.55;
+            r *= 0.42;
+            g *= 0.42;
+            b *= 0.52;
           }
-          this.fillRect(ox + (x + 0.6) * scale, oy + (y + 0.6) * scale, scale, scale, [18, 24, 42, 255], 0.8);
-          this.fillRect(ox + x * scale, oy + y * scale, scale, scale, [clampByte(r), clampByte(g), clampByte(b), 255]);
+          this.set(ox + x + 1, oy + y + 1, [22, 28, 40, 255]);
+          this.set(ox + x, oy + y, [clampByte(r), clampByte(g), clampByte(b), 255]);
         }
       }
     }
   }
 
-  /** Draws the Antigravity rainbow pixel `A` Arch with smooth rainbow cycle. */
-  drawAntigravityArch(ox: number, oy: number, scale: number, phase = 0): void {
-    const arch = [
-      '...XXXX...',
-      '..XXXXXX..',
-      '.XX....XX.',
-      '.XX....XX.',
-      'XX......XX',
-      'XX......XX',
-      'XX......XX',
-      'XX......XX',
-      'XX......XX',
-    ];
-    for (let y = 0; y < arch.length; y++) {
-      for (let x = 0; x < arch[y].length; x++) {
-        if (arch[y][x] === 'X') {
-          const hue = ((y / arch.length) + phase) % 1;
-          const r = 140 + 115 * Math.sin(hue * Math.PI * 2);
-          const g = 140 + 115 * Math.sin((hue + 0.33) * Math.PI * 2);
-          const b = 155 + 100 * Math.sin((hue + 0.66) * Math.PI * 2);
-          this.fillRect(ox + x * scale, oy + y * scale, scale, scale, [clampByte(r), clampByte(g), clampByte(b), 255]);
+  toScaledRgba(): Uint8Array {
+    const buf = new Uint8Array(SIZE * SIZE * 4);
+    for (let gy = 0; gy < GRID; gy++) {
+      for (let gx = 0; gx < GRID; gx++) {
+        const [r, g, b, a] = this.grid[gy][gx];
+        for (let sy = 0; sy < SCALE; sy++) {
+          const py = gy * SCALE + sy;
+          for (let sx = 0; sx < SCALE; sx++) {
+            const px = gx * SCALE + sx;
+            const idx = (py * SIZE + px) << 2;
+            buf[idx] = r;
+            buf[idx + 1] = g;
+            buf[idx + 2] = b;
+            buf[idx + 3] = a;
+          }
         }
       }
     }
+    return buf;
   }
 }
 
-function encode30FpsGif(buildFrame: (t: number, frameIdx: number) => SmoothCanvas): Buffer {
+function encodePixelGif(buildFrame: (t: number, frameIdx: number) => PixelGrid): Buffer {
   const gif = GIFEncoder();
   for (let i = 0; i < TOTAL_FRAMES; i++) {
-    const t = i / TOTAL_FRAMES;
-    const canvas = buildFrame(t, i);
-    const palette = quantize(canvas.data, 64);
-    const index = applyPalette(canvas.data, palette);
+    const t = i / TOTAL_FRAMES; // 0..1 over 3.0 seconds
+    const rgba = buildFrame(t, i).toScaledRgba();
+    const palette = quantize(rgba, 64);
+    const index = applyPalette(rgba, palette);
     gif.writeFrame(index, SIZE, SIZE, { palette, delay: DELAY_MS });
   }
   gif.finish();
@@ -223,15 +156,13 @@ function encode30FpsGif(buildFrame: (t: number, frameIdx: number) => SmoothCanva
 }
 
 const C = {
-  blue: [66, 133, 244, 255] as RGBA,
   cyan: [56, 189, 248, 255] as RGBA,
   violet: [167, 139, 250, 255] as RGBA,
   pink: [236, 72, 153, 255] as RGBA,
   emerald: [52, 211, 153, 255] as RGBA,
   amber: [251, 191, 36, 255] as RGBA,
   slate: [100, 116, 139, 255] as RGBA,
-  white: [241, 245, 249, 255] as RGBA,
-  red: [248, 113, 113, 255] as RGBA,
+  white: [226, 232, 240, 255] as RGBA,
   beeYellow: [250, 204, 21, 255] as RGBA,
   beeStripe: [30, 41, 59, 255] as RGBA,
   wing: [224, 242, 254, 255] as RGBA,
@@ -239,82 +170,94 @@ const C = {
 
 function generateAll(): void {
   fs.mkdirSync(OUT_DIR, { recursive: true });
+  // Remove deprecated badge files if present
+  for (const old of ['antigravity_badge.gif', 'gemini_cli_badge.gif']) {
+    const p = path.join(OUT_DIR, old);
+    if (fs.existsSync(p)) fs.unlinkSync(p);
+  }
 
-  const specs: Record<string, (t: number, f: number) => SmoothCanvas> = {
-    // 1. gemini_idle: Floating > arrow + smoothly pulsing cyan cursor
+  const specs: Record<string, (t: number, f: number) => PixelGrid> = {
+    // 1. gemini_idle: Stationary > arrow + calm slow-blinking pixel cursor
     gemini_idle: (t) => {
-      const c = new SmoothCanvas();
-      const pulse = 0.75 + 0.25 * Math.sin(t * Math.PI * 2);
-      c.drawRoundedCard(C.blue, pulse);
-      const bobY = Math.sin(t * Math.PI * 2) * 10;
-      c.drawGeminiArrow(110, 155 + bobY, 18, false, t);
-      const cursorAlpha = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * Math.PI * 4));
-      c.fillRect(295, 315 + bobY * 0.4, 96, 28, C.cyan, cursorAlpha);
-      return c;
+      const g = new PixelGrid();
+      g.drawGeminiArrow(8, 10, false, t);
+      const cursorAlpha = 0.15 + 0.85 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2));
+      g.rect(18, 19, 6, 2, C.cyan, cursorAlpha);
+      return g;
     },
 
-    // 2. gemini_coding: > arrow + { } brackets + smoothly typing lines
+    // 2. gemini_coding: Stationary > arrow + pixel { } brackets + slow pixel typing
     gemini_coding: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.emerald, 0.8 + 0.2 * Math.sin(t * Math.PI * 2));
-      c.drawGeminiArrow(68, 165 + Math.sin(t * Math.PI * 2) * 5, 15, false, t);
+      const g = new PixelGrid();
+      g.drawGeminiArrow(4, 10, false, t);
       const brackets = [
-        '.XX....XX.',
-        'X........X',
-        'X........X',
-        '.X......X.',
-        '..X....X..',
-        '.X......X.',
-        'X........X',
-        'X........X',
-        '.XX....XX.',
+        '.XX.....XX.',
+        'X.........X',
+        'X.........X',
+        '.X.......X.',
+        '..X.....X..',
+        '.X.......X.',
+        'X.........X',
+        'X.........X',
+        '.XX.....XX.',
       ];
-      c.drawPixelArt(268, 175, 16, brackets, { X: C.emerald });
-      const p1 = Math.min(1, t * 3);
-      const p2 = Math.max(0, Math.min(1, (t - 0.33) * 3));
-      const p3 = Math.max(0, Math.min(1, (t - 0.66) * 3));
-      c.fillRect(308, 212, 72 * p1, 14, C.cyan);
-      c.fillRect(308, 246, 58 * p2, 14, C.amber);
-      c.fillRect(308, 280, 72 * p3, 14, C.pink);
-      return c;
+      g.drawPattern(16, 11, brackets, { X: C.emerald });
+      const w1 = Math.floor(Math.min(1, t * 3) * 5);
+      const w2 = Math.floor(Math.max(0, Math.min(1, (t - 0.33) * 3)) * 4);
+      const w3 = Math.floor(Math.max(0, Math.min(1, (t - 0.66) * 3)) * 5);
+      if (w1 > 0) g.rect(19, 13, w1, 1, C.cyan);
+      if (w2 > 0) g.rect(19, 15, w2, 1, C.amber);
+      if (w3 > 0) g.rect(19, 17, w3, 1, C.pink);
+      return g;
     },
 
-    // 3. gemini_thinking: > arrow + silky 30fps 3-dot sine wave
+    // 3. gemini_thinking: Stationary > arrow + 3 square pixel blocks doing a slow pixel wave
     gemini_thinking: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.violet, 0.8 + 0.2 * Math.cos(t * Math.PI * 2));
-      c.drawGeminiArrow(165, 120 + Math.sin(t * Math.PI * 2) * 6, 16, false, t);
-      const dotColors = [C.cyan, C.violet, C.pink];
+      const g = new PixelGrid();
+      g.drawGeminiArrow(11, 7, false, t);
+      const colors = [C.cyan, C.violet, C.pink];
       for (let i = 0; i < 3; i++) {
-        const dy = Math.sin((t * Math.PI * 2) - i * 1.1) * 18;
-        c.fillCircle(176 + i * 80, 368 + dy, 18, dotColors[i]);
+        const lift = Math.round(Math.max(0, Math.sin(t * Math.PI * 2 - i * 1.1)) * 2);
+        g.rect(9 + i * 6, 23 - lift, 2, 2, colors[i]);
       }
-      return c;
+      return g;
     },
 
-    // 4. gemini_terminal: Terminal header + > arrow + smooth progress bar & cursor
-    gemini_terminal: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.cyan, 0.85 + 0.15 * Math.sin(t * Math.PI * 2));
-      c.fillRect(64, 72, 384, 42, [30, 41, 59, 255]);
-      c.fillCircle(94, 93, 9, C.red);
-      c.fillCircle(124, 93, 9, C.amber);
-      c.fillCircle(154, 93, 9, C.emerald);
-      c.drawGeminiArrow(96, 170, 15, false, t);
-      const cursorAlpha = 0.2 + 0.8 * (0.5 + 0.5 * Math.sin(t * Math.PI * 4));
-      c.fillRect(285, 296, 82, 26, C.emerald, cursorAlpha);
-      // Smooth continuous progress sweep
-      const barW = 60 + 280 * (0.5 + 0.5 * Math.sin(t * Math.PI * 2 - Math.PI / 2));
-      c.fillRect(96, 384, 320, 14, [30, 41, 59, 255]);
-      c.fillRect(96, 384, barW, 14, C.cyan);
-      return c;
+    // 4. gemini_terminal: Stationary > arrow + crisp pixel-art rotating gear (command execution!)
+    gemini_terminal: (t, f) => {
+      const g = new PixelGrid();
+      g.drawGeminiArrow(5, 10, false, t);
+      const gear0 = [
+        '...XX...',
+        '.X.XX.X.',
+        '..XXXX..',
+        'XXXXXXXX',
+        'XX....XX',
+        'XXXXXXXX',
+        '..XXXX..',
+        '.X.XX.X.',
+        '...XX...',
+      ];
+      const gear1 = [
+        '..X..X..',
+        '.XXXXXX.',
+        'XXXXXXXX',
+        '.XX..XX.',
+        '.XX..XX.',
+        'XXXXXXXX',
+        '.XXXXXX.',
+        '..X..X..',
+        '........',
+      ];
+      const gear = Math.floor(f / 10) % 2 === 0 ? gear0 : gear1;
+      g.drawPattern(18, 11, gear, { X: C.emerald });
+      return g;
     },
 
-    // 5. gemini_searching: > arrow + magnifying glass smoothly orbiting
+    // 5. gemini_searching: Stationary > arrow + pixel magnifying glass gliding calmly
     gemini_searching: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.cyan, 0.85);
-      c.drawGeminiArrow(76, 165, 16, false, t);
+      const g = new PixelGrid();
+      g.drawGeminiArrow(5, 10, false, t);
       const glass = [
         '.XXXX.',
         'X....X',
@@ -324,117 +267,116 @@ function generateAll(): void {
         '....XX',
         '.....XX',
       ];
-      const gx = 300 + Math.cos(t * Math.PI * 2) * 26;
-      const gy = 215 + Math.sin(t * Math.PI * 2) * 26;
-      c.drawPixelArt(gx, gy, 18, glass, { X: C.amber });
-      return c;
+      const dx = Math.round(Math.cos(t * Math.PI * 2) * 2);
+      const dy = Math.round(Math.sin(t * Math.PI * 2) * 2);
+      g.drawPattern(19 + dx, 12 + dy, glass, { X: C.amber });
+      return g;
     },
 
-    // 6. gemini_planning: > arrow + blueprint checklist with smooth scanline
+    // 6. gemini_planning: Stationary > arrow + borderless pixel notes being jotted down (no box, no circles!)
     gemini_planning: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.blue, 0.85);
-      c.drawGeminiArrow(68, 160, 15, false, t);
-      const checklist = [
-        'XXXXXXXX',
-        `X.${t > 0.15 ? 'G' : 'D'}.WWWX`,
-        'X......X',
-        `X.${t > 0.45 ? 'G' : 'D'}.WWWX`,
-        'X......X',
-        `X.${t > 0.75 ? 'G' : 'C'}.WWWX`,
-        'XXXXXXXX',
-      ];
-      c.drawPixelArt(274, 176, 20, checklist, {
-        X: C.cyan,
-        G: C.emerald,
-        C: C.amber,
-        D: C.slate,
-        W: C.white,
-      });
-      const scanY = 196 + ((t * 100) % 100);
-      c.fillRect(294, scanY, 120, 4, C.cyan, 0.45);
-      return c;
+      const g = new PixelGrid();
+      g.drawGeminiArrow(4, 10, false, t);
+
+      // 3 borderless note lines with tiny pixel bullet ticks, written sequentially over 3s
+      const l1 = Math.floor(Math.min(1, t * 3) * 7);
+      const l2 = Math.floor(Math.max(0, Math.min(1, (t - 0.33) * 3)) * 6);
+      const l3 = Math.floor(Math.max(0, Math.min(1, (t - 0.66) * 3)) * 7);
+
+      // Bullet 1 + note line 1
+      g.set(16, 11, C.emerald);
+      if (l1 > 0) g.rect(18, 11, l1, 1, C.white);
+
+      // Bullet 2 + note line 2
+      if (t >= 0.33) g.set(16, 15, C.emerald);
+      if (l2 > 0) g.rect(18, 15, l2, 1, C.white);
+
+      // Bullet 3 + note line 3
+      if (t >= 0.66) g.set(16, 19, C.cyan);
+      if (l3 > 0) g.rect(18, 19, l3, 1, C.white);
+
+      // Tiny pixel pencil nib right at the active writing tip
+      const nibX = t < 0.33 ? 18 + l1 : t < 0.66 ? 18 + l2 : 18 + l3;
+      const nibY = t < 0.33 ? 10 : t < 0.66 ? 14 : 18;
+      g.set(nibX, nibY, C.amber);
+      g.set(nibX + 1, nibY - 1, C.amber);
+      return g;
     },
 
-    // 7. gemini_swarm: > arrow + 3 pixel bees smoothly orbiting & flapping
+    // 7. gemini_swarm: Stationary > arrow + 3 pixel bees drifting calmly
     gemini_swarm: (t, f) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.amber, 0.8 + 0.2 * Math.sin(t * Math.PI * 2));
-      c.drawGeminiArrow(145, 170 + Math.sin(t * Math.PI * 2) * 5, 16, false, t);
+      const g = new PixelGrid();
+      g.drawGeminiArrow(9, 11, false, t);
       const beeUp = ['..WW..', '.YYYY.', 'YBYBYB', '.YYYY.'];
       const beeDown = ['......', 'WYYYYW', 'YBYBYB', '.YYYY.'];
       const beePal = { W: C.wing, Y: C.beeYellow, B: C.beeStripe };
-      const sprite = f % 4 < 2 ? beeUp : beeDown;
-      const orbits = [
-        { cx: 335, cy: 118, rx: 32, ry: 18, phase: 0 },
-        { cx: 92, cy: 350, rx: 28, ry: 20, phase: 2.1 },
-        { cx: 345, cy: 345, rx: 30, ry: 22, phase: 4.2 },
-      ];
-      for (const o of orbits) {
-        const bx = o.cx + Math.cos(t * Math.PI * 2 + o.phase) * o.rx;
-        const by = o.cy + Math.sin(t * Math.PI * 4 + o.phase) * o.ry;
-        c.drawPixelArt(bx, by, 14, sprite, beePal);
-      }
-      return c;
+      const sprite = Math.floor(f / 6) % 2 === 0 ? beeUp : beeDown;
+
+      const b1x = 20 + Math.round(Math.cos(t * Math.PI * 2) * 2);
+      const b1y = 5 + Math.round(Math.sin(t * Math.PI * 2) * 1);
+      const b2x = 3 + Math.round(Math.sin(t * Math.PI * 2) * 2);
+      const b2y = 23 + Math.round(Math.cos(t * Math.PI * 2) * 1);
+      const b3x = 21 + Math.round(Math.sin(t * Math.PI * 2 + 2) * 2);
+      const b3y = 22 + Math.round(Math.cos(t * Math.PI * 2 + 2) * 1);
+
+      g.drawPattern(b1x, b1y, sprite, beePal);
+      g.drawPattern(b2x, b2y, sprite, beePal);
+      g.drawPattern(b3x, b3y, sprite, beePal);
+      return g;
     },
 
-    // 8. gemini_sleeping: Dimmed breathing > arrow + smoothly rising & fading Zzz
+    // 8. gemini_sleeping: Stationary dimmed > arrow + max 3 slow pixel Z's appearing calmly
     gemini_sleeping: (t) => {
-      const c = new SmoothCanvas();
-      c.drawRoundedCard(C.slate, 0.65);
-      const breathY = Math.sin(t * Math.PI * 2) * 5;
-      c.drawGeminiArrow(100, 210 + breathY, 16, true, t);
-      const zGlyph = ['XXXX', '..X.', '.X..', 'XXXX'];
-      for (let i = 0; i < 3; i++) {
-        const lt = (t + i / 3) % 1;
-        const zx = 290 + i * 32 + Math.sin(lt * Math.PI * 2) * 8;
-        const zy = 210 - lt * 120;
-        const alpha = Math.sin(lt * Math.PI);
-        c.drawPixelArt(zx, zy, 12, zGlyph, { X: C.violet }, alpha);
+      const g = new PixelGrid();
+      g.drawGeminiArrow(6, 13, true, 0);
+
+      const smallZ = ['XXX', '.X.', 'XXX'];
+      const bigZ = ['XXXX', '..X.', '.X..', 'XXXX'];
+
+      // Z #1 (bottom-left): fades in slowly and holds
+      if (t >= 0.08) {
+        const a1 = t < 0.25 ? (t - 0.08) / 0.17 : t > 0.88 ? (1 - t) / 0.12 : 1;
+        g.drawPattern(16, 13, smallZ, { X: C.violet }, a1);
       }
-      return c;
-    },
-
-    // 9. antigravity_badge: Smooth 30fps rainbow Arch
-    antigravity_badge: (t) => {
-      const c = new SmoothCanvas();
-      c.fillSolid([15, 21, 36, 255]);
-      c.drawAntigravityArch(136, 148, 24, t);
-      return c;
-    },
-
-    // 10. gemini_cli_badge: Smooth 30fps Gemini > arrow
-    gemini_cli_badge: (t) => {
-      const c = new SmoothCanvas();
-      c.fillSolid([15, 21, 36, 255]);
-      c.drawGeminiArrow(140, 140, 22, false, t);
-      return c;
+      // Z #2 (middle): appears after 0.35 of the 3s cycle
+      if (t >= 0.35) {
+        const a2 = t < 0.52 ? (t - 0.35) / 0.17 : t > 0.9 ? (1 - t) / 0.1 : 1;
+        g.drawPattern(20, 9, smallZ, { X: C.violet }, a2);
+      }
+      // Z #3 (top-right): appears after 0.62 of the 3s cycle (max 3 Z's total!)
+      if (t >= 0.62) {
+        const a3 = t < 0.78 ? (t - 0.62) / 0.16 : t > 0.92 ? (1 - t) / 0.08 : 1;
+        g.drawPattern(24, 4, bigZ, { X: C.cyan }, a3);
+      }
+      return g;
     },
   };
 
   const names = Object.keys(specs);
   for (const name of names) {
-    const gifBuffer = encode30FpsGif(specs[name]);
+    const gifBuffer = encodePixelGif(specs[name]);
     const outPath = path.join(OUT_DIR, `${name}.gif`);
     fs.writeFileSync(outPath, gifBuffer);
-    console.log(`Generated ${name}.gif (512x512, ${TOTAL_FRAMES} frames @ 30fps, ${(gifBuffer.length / 1024).toFixed(1)} KB)`);
+    console.log(
+      `Generated ${name}.gif (512x512 crisp pixel art, ${TOTAL_FRAMES} frames @ 30fps / 3.0s loop, ${(gifBuffer.length / 1024).toFixed(1)} KB)`
+    );
   }
 
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>Antigravity & Gemini CLI 30fps Sprites</title>
+  <title>Antigravity 30fps Pixel-Art Sprites</title>
   <style>
-    body { font-family: system-ui, sans-serif; background: #0b0f19; color: #e2e8f0; padding: 2rem; }
+    body { font-family: system-ui, sans-serif; background: #090d14; color: #e2e8f0; padding: 2rem; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 1.25rem; }
-    .card { background: #131b2e; border: 1px solid #24324f; border-radius: 16px; padding: 1rem; text-align: center; }
-    img { width: 128px; height: 128px; border-radius: 18px; }
+    .card { background: #131b2e; border-radius: 16px; padding: 1.25rem; text-align: center; }
+    img { width: 128px; height: 128px; border-radius: 16px; image-rendering: pixelated; }
     code { display: block; margin-top: 0.75rem; color: #38bdf8; font-size: 0.9rem; }
   </style>
 </head>
 <body>
-  <h1>Antigravity & Gemini CLI 30fps Sprites (512×512 GIF)</h1>
+  <h1>Antigravity 30fps Pixel-Art Sprites (3.0s Calm Loop)</h1>
   <div class="grid">
     ${names.map((n) => `<div class="card"><img src="./${n}.gif" alt="${n}" /><code>${n}</code></div>`).join('\n    ')}
   </div>

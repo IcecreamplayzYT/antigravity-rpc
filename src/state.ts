@@ -13,7 +13,7 @@ import { CONFIG_FILE, STATE_FILE, STATS_FILE } from './paths.js';
 
 export const DEFAULT_CLIENT_ID = '1575934186941063168';
 export const DEFAULT_ASSET_BASE_URL =
-  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/sprites';
+  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.2.0/assets/sprites';
 export const DEFAULT_REPO_URL = 'https://github.com/IcecreamplayzYT/antigravity-rpc';
 
 export const DEFAULT_CONFIG: RpcConfig = {
@@ -24,6 +24,7 @@ export const DEFAULT_CONFIG: RpcConfig = {
   assetBaseUrl: DEFAULT_ASSET_BASE_URL,
   buttonLabel: 'Install Antigravity RPC ->',
   buttonUrl: DEFAULT_REPO_URL,
+  weeklyTokenLimit: 0, // Optional token cap to show %; when 0, formats compact token count
 };
 
 export function createDefaultState(
@@ -34,10 +35,10 @@ export function createDefaultState(
   return {
     client,
     state: 'idle',
-    task: 'Ready for next prompt',
+    task: 'Chillin',
     project,
-    model: 'Gemini 4 Hydrogen',
-    effort: 'High',
+    model: 'Gemini 4 Carbon',
+    effort: 'Med',
     sessionStart: now,
     updatedAt: now,
   };
@@ -103,19 +104,14 @@ export function loadStats(statsPath = STATS_FILE): RpcStats {
   return (
     readJsonSafe<RpcStats>(statsPath) ?? {
       totalActiveSeconds: 0,
+      weeklyTokens: 0,
       lastTickAt: Date.now(),
     }
   );
 }
 
-export function recordActiveSeconds(seconds: number, statsPath = STATS_FILE): RpcStats {
-  const current = loadStats(statsPath);
-  const next: RpcStats = {
-    totalActiveSeconds: current.totalActiveSeconds + Math.max(0, Math.round(seconds)),
-    lastTickAt: Date.now(),
-  };
-  writeJsonAtomic(statsPath, next);
-  return next;
+export function saveStats(stats: RpcStats, statsPath = STATS_FILE): void {
+  writeJsonAtomic(statsPath, stats);
 }
 
 const LARGE_IMAGE_KEYS: Record<ActivityState, string> = {
@@ -129,7 +125,7 @@ const LARGE_IMAGE_KEYS: Record<ActivityState, string> = {
   sleeping: 'gemini_sleeping',
 };
 
-const STATE_LABELS: Record<ActivityState, string> = {
+export const STATE_LABELS: Record<ActivityState, string> = {
   idle: 'Chillin',
   coding: 'Cookin Code',
   thinking: 'Brainstorming',
@@ -144,8 +140,8 @@ const STATE_LABELS: Record<ActivityState, string> = {
 export function cleanModelName(model: string): string {
   return (
     model
-      .replace(/\s*\((low|med|medium|high|extrahigh|extra high)\)\s*/gi, '')
-      .replace(/\s+(low|med|medium|high|extrahigh|extra high)$/gi, '')
+      .replace(/\s*\((low|med|medium|high|extrahigh|extra[- ]high)\)\s*/gi, '')
+      .replace(/\s+(low|med|medium|high|extrahigh|extra[- ]high)$/gi, '')
       .trim() || 'Gemini'
   );
 }
@@ -171,6 +167,28 @@ export function formatCumulativeTime(totalSeconds: number): string {
   return `${secs}s total session time`;
 }
 
+export function formatCompactTokens(tokens: number): string {
+  if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(2)}M`;
+  if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(1)}K`;
+  return String(Math.max(0, Math.floor(tokens)));
+}
+
+export function formatWeeklyUsage(
+  weeklyTokens: number,
+  weeklyTokenLimit = 0,
+  overrideText?: string
+): string {
+  if (overrideText && overrideText.trim()) {
+    const t = overrideText.trim();
+    return /weekly/i.test(t) ? t : `${t} weekly used`;
+  }
+  if (weeklyTokenLimit > 0) {
+    const pct = Math.min(100, Math.round((weeklyTokens / weeklyTokenLimit) * 100));
+    return `${pct}% weekly limit used`;
+  }
+  return `${formatCompactTokens(weeklyTokens)} weekly tokens`;
+}
+
 export function resolveSpriteKeys(
   state: ActivityState,
   model = 'Gemini',
@@ -193,6 +211,13 @@ function truncateDiscordField(value: string, maxLen = 128): string {
   return `${value.slice(0, maxLen - 3)}...`;
 }
 
+/** Sanitizes task strings so repo folder names like Gemini-Rich Precense never leak onto the card. */
+function cleanStatusText(rawTask: string | undefined, state: ActivityState): string {
+  if (!rawTask || !rawTask.trim()) return STATE_LABELS[state];
+  const cleaned = rawTask.replace(/Gemini[- ]Rich Precense/gi, '').trim();
+  return cleaned || STATE_LABELS[state];
+}
+
 export function computeEffectiveState(
   rpcState: RpcState,
   config: RpcConfig,
@@ -213,8 +238,11 @@ export function computeEffectiveState(
 
 /**
  * Builds the Discord Rich Presence activity payload:
- * - No bottom-right small badge
- * - Subtitle 1 (`details`) alternates every 15s (cycleSlot % 2) between current task/state and total session time
+ * - No bottom-right circular badge
+ * - Subtitle 1 (`details`) rotates every 15s across 3 slots:
+ *     0: Active task / casual status
+ *     1: Cumulative session time across all chats
+ *     2: Weekly usage
  * - Subtitle 2 (`state`) stays strictly as the clean model name alone
  * - Hover (`largeImageText`) shows State · Model · Effort
  */
@@ -223,7 +251,8 @@ export function buildDiscordActivity(
   config: RpcConfig,
   now = Date.now(),
   cycleSlot = 0,
-  totalActiveSeconds = 0
+  totalActiveSeconds = 0,
+  weeklyTokens = 0
 ): DiscordActivityPayload | null {
   const effectiveState = computeEffectiveState(rpcState, config, now);
   if (effectiveState === 'clear') {
@@ -236,14 +265,16 @@ export function buildDiscordActivity(
 
   const elapsedThisSession = Math.max(0, Math.floor((now - rpcState.sessionStart) / 1000));
   const cumulativeSeconds = Math.max(totalActiveSeconds, elapsedThisSession);
-  const totalTimeText = formatCumulativeTime(cumulativeSeconds);
+
   const statusText =
     effectiveState === 'sleeping'
       ? STATE_LABELS.sleeping
-      : rpcState.task || STATE_LABELS[effectiveState];
+      : cleanStatusText(rpcState.task, effectiveState);
+  const totalTimeText = formatCumulativeTime(cumulativeSeconds);
+  const weeklyText = formatWeeklyUsage(weeklyTokens, config.weeklyTokenLimit, rpcState.weeklyUsage);
 
-  // Subtitle 1 rotates every 15s between active task/status and cumulative session time
-  const details = cycleSlot % 2 === 0 ? statusText : totalTimeText;
+  const rotation = [statusText, totalTimeText, weeklyText];
+  const details = rotation[Math.abs(cycleSlot) % rotation.length];
 
   const payload: DiscordActivityPayload = {
     details: truncateDiscordField(details),

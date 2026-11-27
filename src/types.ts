@@ -30,6 +30,7 @@ export interface RpcState {
   project: string;
   model: string;
   effort?: EffortLevel;
+  weeklyUsage?: string;
   tool?: string;
   sessionStart: number;
   updatedAt: number;
@@ -38,6 +39,7 @@ export interface RpcState {
 
 export interface RpcStats {
   totalActiveSeconds: number;
+  weeklyTokens: number;
   lastTickAt: number;
 }
 
@@ -49,6 +51,7 @@ export interface RpcConfig {
   assetBaseUrl: string;
   buttonLabel: string;
   buttonUrl: string;
+  weeklyTokenLimit: number;
 }
 
 export interface DiscordActivityButton {

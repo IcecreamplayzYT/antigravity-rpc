@@ -5,33 +5,42 @@ import { fileURLToPath } from 'node:url';
 import { ActivityState, ClientType, RpcState } from './types.js';
 import { DAEMON_PID_FILE } from './paths.js';
 import { loadConfig, updateState } from './state.js';
+import { parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
 
 export interface HookPayload {
+  // Gemini CLI & generic fields
   tool_name?: string;
   toolName?: string;
   model?: string;
   cwd?: string;
   project_dir?: string;
-  session_id?: string;
-  prompt?: string;
+  // Antigravity camelCase fields (see hooks.md)
+  modelName?: string;
+  transcriptPath?: string;
+  workspacePaths?: string[];
+  toolCall?: {
+    id?: string;
+    name?: string;
+    args?: Record<string, unknown>;
+  };
 }
 
-const TOOL_STATE_MAP: Array<{ pattern: RegExp; state: ActivityState; verb: string }> = [
-  { pattern: /write|edit|replace|create|patch|multi_edit/i, state: 'coding', verb: 'Editing' },
-  { pattern: /run_command|run_shell|shell|bash|exec|terminal/i, state: 'terminal', verb: 'Running' },
-  { pattern: /search|grep|find|read|view|list|inspect|fetch/i, state: 'searching', verb: 'Reading' },
-  { pattern: /swarm/i, state: 'swarm', verb: 'Orchestrating swarm' },
-  { pattern: /plan|ask_question|update_steps/i, state: 'planning', verb: 'Planning' },
+const TOOL_STATE_MAP: Array<{ pattern: RegExp; state: ActivityState; label: string }> = [
+  { pattern: /write|edit|replace|create|patch|multi_edit/i, state: 'coding', label: 'Cookin Code' },
+  { pattern: /run_command|run_shell|shell|bash|exec|terminal/i, state: 'terminal', label: 'Terminal Wizardry' },
+  { pattern: /search|grep|find|read|view|list|inspect|fetch/i, state: 'searching', label: 'Digging Around' },
+  { pattern: /swarm/i, state: 'swarm', label: 'Swarm Mode' },
+  { pattern: /plan|ask_question|update_steps/i, state: 'planning', label: 'Scheming' },
 ];
 
-export function mapToolToActivity(toolName?: string): { state: ActivityState; verb: string } {
-  if (!toolName) return { state: 'thinking', verb: 'Working' };
+export function mapToolToActivity(toolName?: string): { state: ActivityState; label: string } {
+  if (!toolName) return { state: 'thinking', label: 'Brainstorming' };
   for (const entry of TOOL_STATE_MAP) {
     if (entry.pattern.test(toolName)) {
-      return { state: entry.state, verb: entry.verb };
+      return { state: entry.state, label: entry.label };
     }
   }
-  return { state: 'coding', verb: 'Using' };
+  return { state: 'coding', label: 'Cookin Code' };
 }
 
 export function mapHookEventToPatch(
@@ -39,13 +48,26 @@ export function mapHookEventToPatch(
   event: string,
   payload: HookPayload
 ): Partial<RpcState> {
-  const cwd = payload.project_dir || payload.cwd || process.env.GEMINI_PROJECT_DIR || process.cwd();
+  const cwd =
+    payload.project_dir ||
+    payload.cwd ||
+    payload.workspacePaths?.[0] ||
+    process.env.GEMINI_PROJECT_DIR ||
+    process.cwd();
   const project = path.basename(cwd) || 'workspace';
-  const toolName = payload.tool_name || payload.toolName;
+  const toolName = payload.toolCall?.name || payload.tool_name || payload.toolName;
+
+  // Resolve live model & effort from hook payload or transcript.jsonl tail
+  const fromPayload = parseModelIdentifier(payload.modelName || payload.model);
+  const fromTranscript = readLatestModelFromTranscript(payload.transcriptPath);
+  const resolvedModel = fromTranscript.model || fromPayload.model;
+  const resolvedEffort = fromTranscript.effort || fromPayload.effort;
+
   const base: Partial<RpcState> = {
     client,
     project,
-    ...(payload.model ? { model: payload.model } : {}),
+    ...(resolvedModel ? { model: resolvedModel } : {}),
+    ...(resolvedEffort ? { effort: resolvedEffort } : {}),
   };
 
   switch (event) {
@@ -53,7 +75,7 @@ export function mapHookEventToPatch(
       return {
         ...base,
         state: 'idle',
-        task: 'Session started',
+        task: 'Chillin',
         sessionStart: Date.now(),
       };
     case 'PreInvocation':
@@ -61,7 +83,7 @@ export function mapHookEventToPatch(
       return {
         ...base,
         state: 'thinking',
-        task: 'Thinking...',
+        task: 'Brainstorming',
       };
     case 'PreToolUse':
     case 'BeforeTool': {
@@ -70,7 +92,7 @@ export function mapHookEventToPatch(
         ...base,
         state: mapped.state,
         tool: toolName,
-        task: toolName ? `${mapped.verb} (${toolName})` : mapped.verb,
+        task: mapped.label,
       };
     }
     case 'PostToolUse':
@@ -79,27 +101,22 @@ export function mapHookEventToPatch(
         ...base,
         state: 'thinking',
         tool: toolName,
-        task: 'Processing results...',
+        task: 'Brainstorming',
       };
     case 'PostInvocation':
     case 'AfterAgent':
-      return {
-        ...base,
-        state: 'idle',
-        task: 'Ready for next prompt',
-      };
     case 'Stop':
     case 'SessionEnd':
       return {
         ...base,
         state: 'idle',
-        task: 'Session idle',
+        task: 'Chillin',
       };
     default:
       return {
         ...base,
         state: 'thinking',
-        task: `Active (${event})`,
+        task: 'Brainstorming',
       };
   }
 }
@@ -168,8 +185,10 @@ export async function handleHookCommand(client: ClientType, event: string): Prom
   updateState(patch);
   ensureDaemonStarted();
 
-  // Gemini CLI requires strict JSON on stdout with exit 0; Antigravity expects empty stdout on allow.
-  if (client === 'gemini-cli') {
+  // Antigravity PreToolUse requires {"decision":"allow"}; all other events accept {}.
+  if (client === 'antigravity' && event === 'PreToolUse') {
+    process.stdout.write('{"decision":"allow"}\n');
+  } else {
     process.stdout.write('{}\n');
   }
 }

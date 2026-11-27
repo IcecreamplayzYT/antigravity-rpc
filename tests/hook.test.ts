@@ -10,15 +10,15 @@ describe('hook event & tool mapping', () => {
     expect(mapToolToActivity('update_steps').state).toBe('planning');
   });
 
-  it('maps Gemini CLI and Antigravity lifecycle events', () => {
-    const gStart = mapHookEventToPatch('gemini-cli', 'SessionStart', { project_dir: '/tmp/cool-repo' });
-    expect(gStart.client).toBe('gemini-cli');
-    expect(gStart.project).toBe('cool-repo');
-    expect(gStart.state).toBe('idle');
-
-    const agyTool = mapHookEventToPatch('antigravity', 'PreToolUse', { tool_name: 'run_command' });
+  it('maps Antigravity camelCase hook payloads (toolCall.name & modelName)', () => {
+    const agyTool = mapHookEventToPatch('antigravity', 'PreToolUse', {
+      modelName: 'gemini-4-carbon-medium',
+      toolCall: { name: 'edit_file' },
+    });
     expect(agyTool.client).toBe('antigravity');
-    expect(agyTool.state).toBe('terminal');
-    expect(agyTool.task).toBe('Running (run_command)');
+    expect(agyTool.state).toBe('coding');
+    expect(agyTool.task).toBe('Cookin Code');
+    expect(agyTool.model).toBe('Gemini 4 Carbon');
+    expect(agyTool.effort).toBe('Med');
   });
 });
