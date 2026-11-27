@@ -38,13 +38,14 @@ program
   .version('1.2.0');
 
 program
-  .command('setup')
-  .description('One-click setup: save defaults, install Gemini CLI & Antigravity hooks, and install the Agent Skill')
+  .command('setup', { isDefault: true })
+  .description('One-click setup: save defaults, install hooks & skill, and start the background RPC')
   .option('--client-id <id>', 'Discord Application Client ID')
-  .option('--asset-base-url <url>', 'HTTPS base URL for 30fps animated GIFs')
+  .option('--asset-base-url <url>', 'HTTPS base URL for animated GIFs')
   .option('--weekly-limit <tokens>', 'Optional weekly token limit to show percentage')
   .option('--no-hooks', 'Skip installing hooks')
   .option('--no-skill', 'Skip installing the Agent Skill')
+  .option('--no-start', 'Skip starting the background daemon')
   .action(
     (opts: {
       clientId?: string;
@@ -52,6 +53,7 @@ program
       weeklyLimit?: string;
       hooks: boolean;
       skill: boolean;
+      start: boolean;
     }) => {
       const current = loadConfig();
       const saved = saveConfig({
@@ -75,6 +77,15 @@ program
         for (const p of installed) {
           console.log(pc.green(`✔ Installed Agent Skill to ${p}`));
         }
+      }
+
+      if (opts.start && !isDaemonRunning()) {
+        const __filename = fileURLToPath(import.meta.url);
+        const cliPath = path.basename(__filename).startsWith('antigravity-rpc')
+          ? __filename
+          : path.join(path.dirname(__filename), 'cli.js');
+        spawnDaemonDetached(cliPath);
+        console.log(pc.green('✔ Started antigrav-rpc background daemon'));
       }
 
       console.log(`  Client ID: ${pc.cyan(saved.clientId)}`);

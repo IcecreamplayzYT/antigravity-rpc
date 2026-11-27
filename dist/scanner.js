@@ -1,0 +1,252 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { CONFIG_DIR } from './paths.js';
+import { cleanModelName, normalizeEffort, readJsonSafe, writeJsonAtomic } from './state.js';
+const SCANNER_CACHE_FILE = path.join(CONFIG_DIR, 'scanner-cache.json');
+const MAX_ACTIVE_GAP_MS = 15 * 60_000; // Cap idle gaps > 15m between steps
+const ONE_WEEK_MS = 7 * 24 * 3600_000;
+/**
+ * Converts slug model IDs like "gemini-4-carbon-medium" or "gemini-2.5-pro-high"
+ * or UI strings like "Gemini 4 Carbon (Medium)" into { model, effort }.
+ */
+export function parseModelIdentifier(raw) {
+    if (!raw)
+        return {};
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.toLowerCase() === 'auto' || trimmed.toLowerCase() === 'none') {
+        return {};
+    }
+    // Match parenthesized effort e.g. "Gemini 4 Carbon (Medium)"
+    const parenMatch = trimmed.match(/^(.*?)\s*\((low|med|medium|high|extrahigh|extra[- ]high)\)\s*$/i);
+    if (parenMatch) {
+        return {
+            model: cleanModelName(parenMatch[1]),
+            effort: normalizeEffort(parenMatch[2]),
+        };
+    }
+    // Match hyphenated slug e.g. "gemini-4-carbon-medium"
+    if (trimmed.includes('-') && trimmed === trimmed.toLowerCase()) {
+        const parts = trimmed.split('-').filter(Boolean);
+        let effort;
+        const last = parts[parts.length - 1];
+        if (last && /^(low|med|medium|high|extrahigh)$/.test(last)) {
+            effort = normalizeEffort(parts.pop());
+        }
+        const formatted = parts
+            .map((p) => {
+            if (/^\d+(\.\d+)?$/.test(p))
+                return p;
+            if (p === 'cli')
+                return 'CLI';
+            return p.charAt(0).toUpperCase() + p.slice(1);
+        })
+            .join(' ');
+        return {
+            model: cleanModelName(formatted),
+            ...(effort ? { effort } : {}),
+        };
+    }
+    return { model: cleanModelName(trimmed) };
+}
+function scanSingleTranscript(filePath, weekCutoffMs) {
+    let activeMs = 0;
+    let prevMs = 0;
+    let weeklyTokens = 0;
+    let lastStepMs = 0;
+    let lastModel;
+    let lastEffort;
+    const raw = fs.readFileSync(filePath, 'utf8');
+    const lines = raw.split('\n');
+    for (const line of lines) {
+        if (!line.trim())
+            continue;
+        try {
+            const obj = JSON.parse(line);
+            const ts = obj.created_at ? Date.parse(obj.created_at) : NaN;
+            if (Number.isFinite(ts)) {
+                if (prevMs > 0 && ts >= prevMs) {
+                    const delta = ts - prevMs;
+                    if (delta <= MAX_ACTIVE_GAP_MS) {
+                        activeMs += delta;
+                    }
+                    else {
+                        activeMs += 30_000; // Credit 30s for opening prompt after an idle break
+                    }
+                }
+                else if (prevMs === 0) {
+                    activeMs += 30_000;
+                }
+                prevMs = ts;
+                if (ts > lastStepMs)
+                    lastStepMs = ts;
+                if (ts >= weekCutoffMs) {
+                    weeklyTokens += (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0);
+                }
+            }
+            if (obj.model) {
+                const parsed = parseModelIdentifier(obj.model);
+                if (parsed.model)
+                    lastModel = parsed.model;
+                if (parsed.effort)
+                    lastEffort = parsed.effort;
+            }
+            // Also detect <USER_SETTINGS_CHANGE> in user messages immediately!
+            if (typeof obj.content === 'string' && obj.content.includes('Model Selection')) {
+                const m = obj.content.match(/Model Selection` from .*? to ([^\n.<]+)/);
+                if (m?.[1]) {
+                    const parsed = parseModelIdentifier(m[1].trim());
+                    if (parsed.model)
+                        lastModel = parsed.model;
+                    if (parsed.effort)
+                        lastEffort = parsed.effort;
+                }
+            }
+        }
+        catch {
+            // Ignore malformed JSONL lines
+        }
+    }
+    return {
+        activeSeconds: Math.round(activeMs / 1000),
+        weeklyTokens,
+        weeklyWindowStart: weekCutoffMs,
+        lastStepMs,
+        lastModel,
+        lastEffort,
+    };
+}
+function discoverTranscriptFiles() {
+    const roots = [
+        path.join(os.homedir(), '.gemini', 'antigravity', 'brain'),
+        path.join(os.homedir(), '.gemini', 'antigravity-ide', 'brain'),
+        path.join(os.homedir(), '.gemini', 'antigravity-cli', 'brain'),
+    ];
+    const found = [];
+    for (const root of roots) {
+        if (!fs.existsSync(root))
+            continue;
+        try {
+            const entries = fs.readdirSync(root, { withFileTypes: true });
+            for (const entry of entries) {
+                if (!entry.isDirectory())
+                    continue;
+                const candidate = path.join(root, entry.name, '.system_generated', 'logs', 'transcript.jsonl');
+                if (fs.existsSync(candidate)) {
+                    found.push(candidate);
+                }
+            }
+        }
+        catch {
+            // Ignore unreadable dirs
+        }
+    }
+    return found;
+}
+export function scanAntigravityHistory(now = Date.now()) {
+    const cache = readJsonSafe(SCANNER_CACHE_FILE) ?? { files: {} };
+    const weekCutoffMs = now - ONE_WEEK_MS;
+    const files = discoverTranscriptFiles();
+    let dirty = false;
+    let totalActiveSeconds = 0;
+    let weeklyTokens = 0;
+    let latestStepMs = 0;
+    let latestModel;
+    let latestEffort;
+    for (const filePath of files) {
+        try {
+            const stat = fs.statSync(filePath);
+            const cached = cache.files[filePath];
+            // Re-scan if file changed or if cached weekly window drifted by > 6 hours
+            const needsRescan = !cached ||
+                cached.mtimeMs !== stat.mtimeMs ||
+                cached.size !== stat.size ||
+                Math.abs((cached.weeklyWindowStart ?? 0) - weekCutoffMs) > 6 * 3600_000;
+            let summary;
+            if (needsRescan) {
+                const scanned = scanSingleTranscript(filePath, weekCutoffMs);
+                summary = {
+                    mtimeMs: stat.mtimeMs,
+                    size: stat.size,
+                    ...scanned,
+                };
+                cache.files[filePath] = summary;
+                dirty = true;
+            }
+            else {
+                summary = cached;
+            }
+            totalActiveSeconds += summary.activeSeconds;
+            weeklyTokens += summary.weeklyTokens;
+            const recency = Math.max(summary.lastStepMs, summary.mtimeMs);
+            if (recency > latestStepMs && summary.lastModel) {
+                latestStepMs = recency;
+                latestModel = summary.lastModel;
+                latestEffort = summary.lastEffort;
+            }
+        }
+        catch {
+            // Ignore transient file access errors
+        }
+    }
+    if (dirty) {
+        try {
+            writeJsonAtomic(SCANNER_CACHE_FILE, cache);
+        }
+        catch {
+            // Ignore cache write errors
+        }
+    }
+    return {
+        totalActiveSeconds,
+        weeklyTokens,
+        latestModel,
+        latestEffort,
+        latestStepMs,
+    };
+}
+/** Reads just the tail of a single transcript.jsonl for fast hook model lookup. */
+export function readLatestModelFromTranscript(transcriptPath) {
+    if (!transcriptPath || !fs.existsSync(transcriptPath))
+        return {};
+    try {
+        const stat = fs.statSync(transcriptPath);
+        const readSize = Math.min(stat.size, 32_768);
+        const fd = fs.openSync(transcriptPath, 'r');
+        const buf = Buffer.alloc(readSize);
+        fs.readSync(fd, buf, 0, readSize, stat.size - readSize);
+        fs.closeSync(fd);
+        const lines = buf.toString('utf8').split('\n').reverse();
+        let foundModel;
+        let foundEffort;
+        for (const line of lines) {
+            if (!line.trim())
+                continue;
+            try {
+                const obj = JSON.parse(line);
+                if (typeof obj.content === 'string' && obj.content.includes('Model Selection')) {
+                    const m = obj.content.match(/Model Selection` from .*? to ([^\n.<]+)/);
+                    if (m?.[1]) {
+                        const parsed = parseModelIdentifier(m[1].trim());
+                        if (parsed.model)
+                            return parsed;
+                    }
+                }
+                if (obj.model && !foundModel) {
+                    const parsed = parseModelIdentifier(obj.model);
+                    foundModel = parsed.model;
+                    foundEffort = parsed.effort;
+                    if (foundModel)
+                        return { model: foundModel, effort: foundEffort };
+                }
+            }
+            catch {
+                // Ignore partial first line
+            }
+        }
+    }
+    catch {
+        // Ignore read errors
+    }
+    return {};
+}

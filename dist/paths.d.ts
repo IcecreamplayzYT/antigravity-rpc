@@ -1,0 +1,16 @@
+export declare const PACKAGE_ROOT: string;
+export declare const STATE_DIR: string;
+export declare const STATE_FILE: string;
+export declare const DAEMON_PID_FILE: string;
+export declare const DAEMON_LOG_FILE: string;
+export declare const CONFIG_DIR: string;
+export declare const CONFIG_FILE: string;
+export declare const STATS_FILE: string;
+export declare const GEMINI_DIR: string;
+export declare const GEMINI_CLI_SETTINGS_FILE: string;
+export declare const GEMINI_CLI_SKILLS_DIR: string;
+export declare const ANTIGRAVITY_CONFIG_DIR: string;
+export declare const ANTIGRAVITY_HOOKS_FILE: string;
+export declare const ANTIGRAVITY_SKILLS_DIR: string;
+export declare const SPRITES_DIR: string;
+export declare const REPO_SKILL_DIR: string;

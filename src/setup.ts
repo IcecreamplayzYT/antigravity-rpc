@@ -70,6 +70,7 @@ export function mergeGeminiCliHooks(settingsPath = GEMINI_CLI_SETTINGS_FILE): vo
 export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void {
   const existing = readJsonSafe<Record<string, unknown>>(hooksPath) ?? {};
 
+  // Intentionally omit PreToolUse (security gate) so a missing binary can NEVER block tool calls!
   const geminiRpcHookSpec = {
     enabled: true,
     SessionStart: [
@@ -84,18 +85,6 @@ export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void 
         type: 'command',
         command: makeHookCommand('antigravity', 'PreInvocation'),
         timeout: 10,
-      },
-    ],
-    PreToolUse: [
-      {
-        matcher: '*',
-        hooks: [
-          {
-            type: 'command',
-            command: makeHookCommand('antigravity', 'PreToolUse'),
-            timeout: 10,
-          },
-        ],
       },
     ],
     PostToolUse: [

@@ -1,12 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <rect x="12" y="12" width="104" height="104" rx="24" fill="#0D1117"/>
-  <path d="M36 38h16l24 26-24 26H36l24-26z" fill="url(#g)"/>
-  <rect x="68" y="82" width="24" height="8" fill="#38BDF8"/>
-  <defs>
-    <linearGradient id="g" x1="36" y1="38" x2="76" y2="90" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#38BDF8"/>
-      <stop offset="0.5" stop-color="#A78BFA"/>
-      <stop offset="1" stop-color="#EC4899"/>
-    </linearGradient>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128" shape-rendering="crispEdges">
+  <!-- Rounded pixel-art dark card -->
+  <rect x="3" y="2" width="26" height="28" fill="#0D1117"/>
+  <rect x="2" y="3" width="28" height="26" fill="#0D1117"/>
+  <!-- Subtle pixel drop shadow -->
+  <path d="M9 11h3v1h1v1h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v-1h1v-1h1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1v-1h-1v-1H9z" fill="#161C28"/>
+  <!-- Official Gemini CLI pixel > arrow with crisp pixel-row colors -->
+  <rect x="8" y="10" width="3" height="1" fill="#38BDF8"/>
+  <rect x="9" y="11" width="3" height="1" fill="#4EA8F7"/>
+  <rect x="10" y="12" width="3" height="1" fill="#6894F6"/>
+  <rect x="11" y="13" width="3" height="1" fill="#8583F6"/>
+  <rect x="12" y="14" width="3" height="1" fill="#A77BF8"/>
+  <rect x="13" y="15" width="3" height="1" fill="#C46EF4"/>
+  <rect x="12" y="16" width="3" height="1" fill="#CE65DF"/>
+  <rect x="11" y="17" width="3" height="1" fill="#D85CC8"/>
+  <rect x="10" y="18" width="3" height="1" fill="#E153B3"/>
+  <rect x="9" y="19" width="3" height="1" fill="#E74DA2"/>
+  <rect x="8" y="20" width="3" height="1" fill="#EC4899"/>
+  <!-- Crisp pixel _ cursor -->
+  <rect x="18" y="19" width="6" height="2" fill="#38BDF8"/>
 </svg>

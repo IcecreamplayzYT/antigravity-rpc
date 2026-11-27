@@ -5,26 +5,14 @@
       {
         "type": "command",
         "command": "gemini-rpc hook --client antigravity --event SessionStart",
-        "timeout": 3
+        "timeout": 10
       }
     ],
     "PreInvocation": [
       {
         "type": "command",
         "command": "gemini-rpc hook --client antigravity --event PreInvocation",
-        "timeout": 3
-      }
-    ],
-    "PreToolUse": [
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "gemini-rpc hook --client antigravity --event PreToolUse",
-            "timeout": 3
-          }
-        ]
+        "timeout": 10
       }
     ],
     "PostToolUse": [
@@ -34,7 +22,7 @@
           {
             "type": "command",
             "command": "gemini-rpc hook --client antigravity --event PostToolUse",
-            "timeout": 3
+            "timeout": 10
           }
         ]
       }
@@ -43,14 +31,14 @@
       {
         "type": "command",
         "command": "gemini-rpc hook --client antigravity --event PostInvocation",
-        "timeout": 3
+        "timeout": 10
       }
     ],
     "Stop": [
       {
         "type": "command",
         "command": "gemini-rpc hook --client antigravity --event Stop",
-        "timeout": 3
+        "timeout": 10
       }
     ]
   }

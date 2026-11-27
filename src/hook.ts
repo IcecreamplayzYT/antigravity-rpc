@@ -86,7 +86,9 @@ export function mapHookEventToPatch(
         task: 'Brainstorming',
       };
     case 'PreToolUse':
-    case 'BeforeTool': {
+    case 'BeforeTool':
+    case 'PostToolUse':
+    case 'AfterTool': {
       const mapped = mapToolToActivity(toolName);
       return {
         ...base,
@@ -95,14 +97,6 @@ export function mapHookEventToPatch(
         task: mapped.label,
       };
     }
-    case 'PostToolUse':
-    case 'AfterTool':
-      return {
-        ...base,
-        state: 'thinking',
-        tool: toolName,
-        task: 'Brainstorming',
-      };
     case 'PostInvocation':
     case 'AfterAgent':
     case 'Stop':

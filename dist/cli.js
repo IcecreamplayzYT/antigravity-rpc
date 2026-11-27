@@ -1,0 +1,177 @@
+#!/usr/bin/env node
+import { Command } from 'commander';
+import pc from 'picocolors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnDaemonDetached } from './spawn.js';
+import { ACTIVITY_STATES } from './types.js';
+import { ANTIGRAVITY_HOOKS_FILE, CONFIG_FILE, DAEMON_LOG_FILE, DAEMON_PID_FILE, GEMINI_CLI_SETTINGS_FILE, STATE_FILE, } from './paths.js';
+import { buildDiscordActivity, DEFAULT_ASSET_BASE_URL, DEFAULT_CLIENT_ID, loadConfig, loadState, normalizeEffort, saveConfig, saveStats, updateState, } from './state.js';
+import { ensureDaemonStarted, handleHookCommand, isDaemonRunning } from './hook.js';
+import { runDaemon } from './daemon.js';
+import { installSkillFiles, mergeAntigravityHooks, mergeGeminiCliHooks } from './setup.js';
+import { scanAntigravityHistory } from './scanner.js';
+const program = new Command();
+program
+    .name('antigravity-rpc')
+    .description('One-command Discord Rich Presence for Antigravity and Gemini CLI')
+    .version('1.2.0');
+program
+    .command('setup', { isDefault: true })
+    .description('One-click setup: save defaults, install hooks & skill, and start the background RPC')
+    .option('--client-id <id>', 'Discord Application Client ID')
+    .option('--asset-base-url <url>', 'HTTPS base URL for animated GIFs')
+    .option('--weekly-limit <tokens>', 'Optional weekly token limit to show percentage')
+    .option('--no-hooks', 'Skip installing hooks')
+    .option('--no-skill', 'Skip installing the Agent Skill')
+    .option('--no-start', 'Skip starting the background daemon')
+    .action((opts) => {
+    const current = loadConfig();
+    const saved = saveConfig({
+        clientId: opts.clientId || current.clientId || DEFAULT_CLIENT_ID,
+        assetBaseUrl: opts.assetBaseUrl || DEFAULT_ASSET_BASE_URL,
+        buttonLabel: 'Install antigrav-rpc',
+        buttonUrl: 'https://github.com/IcecreamplayzYT/antigravity-rpc',
+        ...(opts.weeklyLimit ? { weeklyTokenLimit: Number(opts.weeklyLimit) || 0 } : {}),
+    });
+    console.log(pc.green(`✔ Saved config to ${CONFIG_FILE}`));
+    if (opts.hooks) {
+        mergeGeminiCliHooks();
+        console.log(pc.green(`✔ Merged Gemini CLI hooks into ${GEMINI_CLI_SETTINGS_FILE}`));
+        mergeAntigravityHooks();
+        console.log(pc.green(`✔ Merged Antigravity hooks into ${ANTIGRAVITY_HOOKS_FILE}`));
+    }
+    if (opts.skill) {
+        const installed = installSkillFiles();
+        for (const p of installed) {
+            console.log(pc.green(`✔ Installed Agent Skill to ${p}`));
+        }
+    }
+    if (opts.start && !isDaemonRunning()) {
+        const __filename = fileURLToPath(import.meta.url);
+        const cliPath = path.basename(__filename).startsWith('antigravity-rpc')
+            ? __filename
+            : path.join(path.dirname(__filename), 'cli.js');
+        spawnDaemonDetached(cliPath);
+        console.log(pc.green('✔ Started antigrav-rpc background daemon'));
+    }
+    console.log(`  Client ID: ${pc.cyan(saved.clientId)}`);
+    console.log(`  Sprites:   ${pc.cyan(saved.assetBaseUrl)}`);
+});
+program
+    .command('start')
+    .description('Start the background Discord RPC daemon')
+    .action(() => {
+    const config = loadConfig();
+    if (!config.clientId) {
+        console.error(pc.red('Error: No Discord Client ID configured. Run `gemini-rpc setup` first.'));
+        process.exit(1);
+    }
+    if (isDaemonRunning()) {
+        console.log(pc.yellow('antigravity-rpc daemon is already running.'));
+        return;
+    }
+    const __filename = fileURLToPath(import.meta.url);
+    const cliPath = path.basename(__filename).startsWith('antigravity-rpc')
+        ? __filename
+        : path.join(path.dirname(__filename), 'cli.js');
+    spawnDaemonDetached(cliPath);
+    console.log(pc.green('✔ Started antigravity-rpc background daemon'));
+});
+program
+    .command('stop')
+    .description('Stop the background Discord RPC daemon')
+    .action(() => {
+    if (!fs.existsSync(DAEMON_PID_FILE)) {
+        console.log(pc.yellow('antigravity-rpc daemon is not running.'));
+        return;
+    }
+    const pid = Number(fs.readFileSync(DAEMON_PID_FILE, 'utf8').trim());
+    try {
+        process.kill(pid, 'SIGTERM');
+        console.log(pc.green(`✔ Stopped antigravity-rpc daemon (PID ${pid})`));
+    }
+    catch {
+        fs.unlinkSync(DAEMON_PID_FILE);
+        console.log(pc.yellow('Cleaned up stale PID file.'));
+    }
+});
+program
+    .command('status')
+    .description('Show daemon status, live scanned history, and formatted Discord activity')
+    .action(() => {
+    const running = isDaemonRunning();
+    const config = loadConfig();
+    const scanned = scanAntigravityHistory();
+    saveStats({
+        totalActiveSeconds: scanned.totalActiveSeconds,
+        weeklyTokens: scanned.weeklyTokens,
+        lastTickAt: Date.now(),
+    });
+    const state = loadState();
+    if (scanned.latestModel) {
+        state.model = scanned.latestModel;
+        if (scanned.latestEffort)
+            state.effort = scanned.latestEffort;
+    }
+    const cycleSlot = Math.floor(Date.now() / 15_000);
+    const activity = buildDiscordActivity(state, config, Date.now(), cycleSlot, scanned.totalActiveSeconds, scanned.weeklyTokens);
+    console.log(pc.bold('antigravity-rpc status'));
+    console.log(`  Daemon:       ${running ? pc.green('running') : pc.red('stopped')}`);
+    console.log(`  Client ID:    ${pc.cyan(config.clientId)}`);
+    console.log(`  Sprites URL:  ${pc.cyan(config.assetBaseUrl)}`);
+    console.log(`  Total Time:   ${Math.round(scanned.totalActiveSeconds / 60)}m across all chats`);
+    console.log(`  Weekly Usage: ${scanned.weeklyTokens.toLocaleString()} tokens (7d)`);
+    console.log(`  State File:   ${STATE_FILE}`);
+    console.log(`  Daemon Log:   ${DAEMON_LOG_FILE}`);
+    console.log('');
+    console.log(pc.bold('Current State:'), state);
+    console.log(pc.bold('Discord Activity:'), activity);
+});
+program
+    .command('update')
+    .description('Update the current Discord Rich Presence status')
+    .option('--client <client>', 'Client: antigravity or gemini-cli', 'antigravity')
+    .option('--state <state>', `Activity state: ${ACTIVITY_STATES.join(', ')}`, 'coding')
+    .option('--task <task>', 'Short description of current task')
+    .option('--model <model>', 'Active Gemini model name')
+    .option('--effort <effort>', 'Effort level: Low, Med, High, Extrahigh')
+    .option('--weekly <weekly>', 'Optional weekly usage text (e.g. "38% weekly limit used")')
+    .option('--tool <tool>', 'Active tool name')
+    .action((opts) => {
+    const client = opts.client === 'gemini-cli' ? 'gemini-cli' : 'antigravity';
+    const state = ACTIVITY_STATES.includes(opts.state)
+        ? opts.state
+        : 'coding';
+    const next = updateState({
+        client,
+        state,
+        ...(opts.task ? { task: opts.task } : {}),
+        ...(opts.model ? { model: opts.model } : {}),
+        ...(opts.effort ? { effort: normalizeEffort(opts.effort) } : {}),
+        ...(opts.weekly ? { weeklyUsage: opts.weekly } : {}),
+        ...(opts.tool ? { tool: opts.tool } : {}),
+    });
+    ensureDaemonStarted();
+    console.log(pc.green(`✔ Updated RPC: [${next.client}] ${next.state} - ${next.task}`));
+});
+program
+    .command('hook')
+    .description('Internal lifecycle hook handler for Gemini CLI & Antigravity')
+    .requiredOption('--client <client>', 'Client: gemini-cli or antigravity')
+    .requiredOption('--event <event>', 'Lifecycle event name')
+    .action(async (opts) => {
+    const client = opts.client === 'gemini-cli' ? 'gemini-cli' : 'antigravity';
+    await handleHookCommand(client, opts.event);
+});
+program
+    .command('daemon', { hidden: true })
+    .description('Run the foreground Discord RPC daemon')
+    .action(async () => {
+    await runDaemon();
+});
+program.parseAsync(process.argv).catch((err) => {
+    console.error(err);
+    process.exit(1);
+});
