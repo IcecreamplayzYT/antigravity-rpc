@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { ActivityState, ClientType, RpcState } from './types.js';
 import { DAEMON_PID_FILE } from './paths.js';
 import { loadConfig, updateState } from './state.js';
 import { parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
+import { spawnDaemonDetached } from './spawn.js';
 
 export interface HookPayload {
   // Gemini CLI & generic fields
@@ -139,15 +139,12 @@ export function ensureDaemonStarted(): void {
   if (isDaemonRunning()) return;
 
   const __filename = fileURLToPath(import.meta.url);
-  const cliPath = path.join(path.dirname(__filename), 'cli.js');
-  if (!fs.existsSync(cliPath)) return;
-
-  const child = spawn(process.execPath, [cliPath, 'daemon'], {
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: true,
-  });
-  child.unref();
+  const ext = path.extname(__filename);
+  const cliPath =
+    path.basename(__filename).startsWith('antigravity-rpc')
+      ? __filename
+      : path.join(path.dirname(__filename), `cli${ext}`);
+  spawnDaemonDetached(cliPath);
 }
 
 export async function readStdinSafe(timeoutMs = 250): Promise<string> {
@@ -183,7 +180,11 @@ export async function handleHookCommand(client: ClientType, event: string): Prom
 
   const patch = mapHookEventToPatch(client, event, payload);
   updateState(patch);
-  ensureDaemonStarted();
+  // Only spawn daemon on Gemini CLI where hooks aren't managed by AntigravityRPC.exe,
+  // and never block Antigravity's PreToolUse pipe.
+  if (client === 'gemini-cli' && event === 'SessionStart') {
+    ensureDaemonStarted();
+  }
 
   // Antigravity PreToolUse requires {"decision":"allow"}; all other events accept {}.
   if (client === 'antigravity' && event === 'PreToolUse') {

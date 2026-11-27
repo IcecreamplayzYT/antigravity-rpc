@@ -3,8 +3,8 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { spawnDaemonDetached } from './spawn.js';
 import { ACTIVITY_STATES, ActivityState, ClientType } from './types.js';
 import {
   ANTIGRAVITY_HOOKS_FILE,
@@ -96,14 +96,12 @@ program
       return;
     }
     const __filename = fileURLToPath(import.meta.url);
-    const cliPath = path.join(path.dirname(__filename), 'cli.js');
-    const child = spawn(process.execPath, [cliPath, 'daemon'], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    });
-    child.unref();
-    console.log(pc.green(`✔ Started antigravity-rpc daemon (PID ${child.pid ?? 'unknown'})`));
+    const cliPath =
+      path.basename(__filename).startsWith('antigravity-rpc')
+        ? __filename
+        : path.join(path.dirname(__filename), 'cli.js');
+    spawnDaemonDetached(cliPath);
+    console.log(pc.green('✔ Started antigravity-rpc background daemon'));
   });
 
 program

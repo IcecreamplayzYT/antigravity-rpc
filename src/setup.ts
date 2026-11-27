@@ -76,14 +76,14 @@ export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void 
       {
         type: 'command',
         command: makeHookCommand('antigravity', 'SessionStart'),
-        timeout: 3,
+        timeout: 10,
       },
     ],
     PreInvocation: [
       {
         type: 'command',
         command: makeHookCommand('antigravity', 'PreInvocation'),
-        timeout: 3,
+        timeout: 10,
       },
     ],
     PreToolUse: [
@@ -93,7 +93,7 @@ export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void 
           {
             type: 'command',
             command: makeHookCommand('antigravity', 'PreToolUse'),
-            timeout: 3,
+            timeout: 10,
           },
         ],
       },
@@ -105,7 +105,7 @@ export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void 
           {
             type: 'command',
             command: makeHookCommand('antigravity', 'PostToolUse'),
-            timeout: 3,
+            timeout: 10,
           },
         ],
       },
@@ -114,14 +114,14 @@ export function mergeAntigravityHooks(hooksPath = ANTIGRAVITY_HOOKS_FILE): void 
       {
         type: 'command',
         command: makeHookCommand('antigravity', 'PostInvocation'),
-        timeout: 3,
+        timeout: 10,
       },
     ],
     Stop: [
       {
         type: 'command',
         command: makeHookCommand('antigravity', 'Stop'),
-        timeout: 3,
+        timeout: 10,
       },
     ],
   };

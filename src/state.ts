@@ -13,7 +13,7 @@ import { CONFIG_FILE, STATE_FILE, STATS_FILE } from './paths.js';
 
 export const DEFAULT_CLIENT_ID = '1575934186941063168';
 export const DEFAULT_ASSET_BASE_URL =
-  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.2.2/assets/sprites';
+  'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
 export const DEFAULT_REPO_URL = 'https://github.com/IcecreamplayzYT/antigravity-rpc';
 
 export const DEFAULT_CONFIG: RpcConfig = {
@@ -48,9 +48,23 @@ export function createDefaultState(
 export function writeJsonAtomic(filePath: string, data: unknown): void {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
-  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + '\n', 'utf8');
-  fs.renameSync(tmpPath, filePath);
+  const content = JSON.stringify(data, null, 2) + '\n';
+  const tmpPath = `${filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}.tmp`;
+  try {
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, filePath);
+  } catch {
+    try {
+      if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore
+    }
+    try {
+      fs.writeFileSync(filePath, content, 'utf8');
+    } catch {
+      // ignore transient concurrent write lock on Windows
+    }
+  }
 }
 
 export function readJsonSafe<T>(filePath: string): T | null {
