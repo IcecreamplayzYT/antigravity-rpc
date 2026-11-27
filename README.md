@@ -36,16 +36,7 @@
 **One command with `npx` (macOS / Linux / Windows with Node 18+):**
 
 ```sh
-npx github:IcecreamplayzYT/antigravity-rpc setup
-```
-
-*(Once published to npm, `npx antigrav-rpc@latest setup` works too!)*
-
-**Or install globally with `npm`:**
-
-```sh
-npm install -g git+https://github.com/IcecreamplayzYT/antigravity-rpc.git
-antigrav-rpc setup
+npm install -g https://github.com/IcecreamplayzYT/antigravity-rpc/releases/download/v1.3.2/antigrav-rpc-1.3.2.tgz && antigrav-rpc setup
 ```
 
 **Windows background app (easiest on Windows):**
