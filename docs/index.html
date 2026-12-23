@@ -296,7 +296,7 @@
         <div class="discord-shell">
           <div class="discord-kicker">Playing</div>
           <div class="discord-body">
-            <img id="preview-art" class="discord-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
+            <img id="preview-art" class="discord-art" src="./sprites/gemini_coding.gif" alt="sprite" />
             <div class="discord-meta">
               <div class="discord-title">Antigravity</div>
               <div class="discord-line" id="preview-sub1">Cookin Code</div>
@@ -380,7 +380,13 @@
   <script>
     const SUPABASE_URL = 'https://epophbfakokezttltugg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_-atluB9CS8PiJQEl5FWxpw_zp0Rl4_O';
-    const SPRITE_BASE = 'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
+    const SPRITE_BASE = './sprites';
+
+    // Preload all 8 GIFs so tab switching is instant (0ms delay)
+    ['coding', 'thinking', 'planning', 'searching', 'swarm', 'terminal', 'idle', 'sleeping'].forEach((s) => {
+      const img = new Image();
+      img.src = `${SPRITE_BASE}/gemini_${s}.gif`;
+    });
 
     function copyCmd(id, btn) {
       navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
