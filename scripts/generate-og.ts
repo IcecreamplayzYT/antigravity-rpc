@@ -128,20 +128,35 @@ function drawPixelLogo(ox: number, oy: number, pixelSize: number) {
   fillRect(ox + 18 * pixelSize, oy + 19 * pixelSize, 6 * pixelSize, 2 * pixelSize, [56, 189, 248, 255]);
 }
 
-// 1. Pure flat dark background (#08090E)
-fillRect(0, 0, W, H, [8, 9, 14, 255]);
+const SUPABASE_URL = 'https://epophbfakokezttltugg.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_-atluB9CS8PiJQEl5FWxpw_zp0Rl4_O';
 
-// 2. Main container card (#0F111A + crisp border #222638)
-fillRect(48, 44, W - 96, H - 88, [15, 17, 26, 255]);
-strokeRect(48, 44, W - 96, H - 88, 2, [34, 38, 56, 255]);
+function formatCompact(n: number): string {
+  if (n >= 1e9) return `${(n / 1e9).toFixed(1).replace(/\.0$/, '')}B`;
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(Math.round(n));
+}
 
-// 3. Pixel-art logo on the left
-drawPixelLogo(96, 110, 7);
-
-// 4. Title & Subtitle
-drawText('ANTIGRAV-RPC', 360, 120, 9, [238, 241, 248, 255]);
-drawText('DISCORD RICH PRESENCE FOR', 360, 205, 4, [139, 148, 173, 255]);
-drawText('ANTIGRAVITY & GEMINI CLI', 360, 245, 4, [139, 148, 173, 255]);
+async function fetchLiveStats(): Promise<{ hours: number; weeklyTokens: number }> {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/antigrav_rpc_stats?select=*&limit=1`, {
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+    });
+    if (res.ok) {
+      const rows = (await res.json()) as Array<{ total_hours?: number; weekly_tokens?: number }>;
+      if (rows[0]) {
+        return {
+          hours: Math.round(Number(rows[0].total_hours ?? 278)),
+          weeklyTokens: Number(rows[0].weekly_tokens ?? 88_300_000),
+        };
+      }
+    }
+  } catch {
+    // Fallback to defaults if offline
+  }
+  return { hours: 278, weeklyTokens: 88_300_000 };
+}
 
 function drawTextCentered(text: string, boxX: number, boxY: number, boxW: number, boxH: number, scale: number, c: RGBA) {
   const textW = text.length * 6 * scale - scale;
@@ -151,22 +166,43 @@ function drawTextCentered(text: string, boxX: number, boxY: number, boxW: number
   drawText(text, x, y, scale, c);
 }
 
-// 5. Weekly Stats Cards (centered with generous padding, zero overflow)
-// Card 1: Weekly Tokens
-fillRect(96, 366, 520, 92, [8, 9, 14, 255]);
-strokeRect(96, 366, 520, 92, 2, [34, 38, 56, 255]);
-drawTextCentered('30M+ TOKENS THIS WEEK', 96, 366, 520, 92, 3, [56, 189, 248, 255]);
+async function main() {
+  const stats = await fetchLiveStats();
+  const weeklyLabel = `${formatCompact(stats.weeklyTokens)} TOKENS THIS WEEK`;
+  const hoursLabel = `${stats.hours}H SESSION TIME`;
 
-// Card 2: Total Session Time
-fillRect(636, 366, 468, 92, [8, 9, 14, 255]);
-strokeRect(636, 366, 468, 92, 2, [34, 38, 56, 255]);
-drawTextCentered('277H+ SESSION TIME', 636, 366, 468, 92, 3, [52, 211, 153, 255]);
+  // 1. Pure flat dark background (#08090E)
+  fillRect(0, 0, W, H, [8, 9, 14, 255]);
 
-// 6. npm Install Command Bar at bottom
-fillRect(96, 480, 1008, 76, [8, 9, 14, 255]);
-strokeRect(96, 480, 1008, 76, 2, [66, 133, 244, 255]);
-drawTextCentered('> NPX ANTIGRAV-RPC@LATEST SETUP', 96, 480, 1008, 76, 4, [238, 241, 248, 255]);
+  // 2. Main container card (#0F111A + crisp border #222638)
+  fillRect(48, 44, W - 96, H - 88, [15, 17, 26, 255]);
+  strokeRect(48, 44, W - 96, H - 88, 2, [34, 38, 56, 255]);
 
-fs.mkdirSync(path.dirname(OUT_PNG), { recursive: true });
-fs.writeFileSync(OUT_PNG, PNG.sync.write(png));
-console.log(`Generated OG image -> ${OUT_PNG} (${W}x${H})`);
+  // 3. Pixel-art logo on the left
+  drawPixelLogo(96, 110, 7);
+
+  // 4. Title & Subtitle
+  drawText('ANTIGRAV-RPC', 360, 120, 9, [238, 241, 248, 255]);
+  drawText('DISCORD RICH PRESENCE FOR', 360, 205, 4, [139, 148, 173, 255]);
+  drawText('ANTIGRAVITY & GEMINI CLI', 360, 245, 4, [139, 148, 173, 255]);
+
+  // 5. Weekly Stats Cards (live from Supabase, centered with generous padding)
+  fillRect(96, 366, 520, 92, [8, 9, 14, 255]);
+  strokeRect(96, 366, 520, 92, 2, [34, 38, 56, 255]);
+  drawTextCentered(weeklyLabel, 96, 366, 520, 92, 3, [56, 189, 248, 255]);
+
+  fillRect(636, 366, 468, 92, [8, 9, 14, 255]);
+  strokeRect(636, 366, 468, 92, 2, [34, 38, 56, 255]);
+  drawTextCentered(hoursLabel, 636, 366, 468, 92, 3, [52, 211, 153, 255]);
+
+  // 6. npm Install Command Bar at bottom
+  fillRect(96, 480, 1008, 76, [8, 9, 14, 255]);
+  strokeRect(96, 480, 1008, 76, 2, [66, 133, 244, 255]);
+  drawTextCentered('> NPX ANTIGRAV-RPC@LATEST SETUP', 96, 480, 1008, 76, 4, [238, 241, 248, 255]);
+
+  fs.mkdirSync(path.dirname(OUT_PNG), { recursive: true });
+  fs.writeFileSync(OUT_PNG, PNG.sync.write(png));
+  console.log(`Generated live OG image -> ${OUT_PNG} (${weeklyLabel} | ${hoursLabel})`);
+}
+
+main();

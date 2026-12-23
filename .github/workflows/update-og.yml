@@ -1,0 +1,31 @@
+name: Update Weekly OG Image
+
+on:
+  schedule:
+    # Runs every Monday at 00:00 UTC
+    - cron: '0 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-og:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx tsx scripts/generate-og.ts
+      - name: Commit updated OG image if changed
+        run: |
+          if ! git diff --quiet docs/og.png; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add docs/og.png
+            git commit -m "chore: weekly OG stats image refresh"
+            git push
+          fi
