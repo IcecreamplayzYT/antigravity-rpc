@@ -101,6 +101,7 @@ namespace AntigravityRPC
         public Color RestBackColor { get; set; }
         public Color BorderColor { get; set; }
         public bool AlignLeft { get; set; }
+        public bool ShowDiscordIcon { get; set; }
 
         private bool _hovered;
 
@@ -147,10 +148,56 @@ namespace AntigravityRPC
                 }
             }
 
+            if (ShowDiscordIcon)
+            {
+                Size textSize = TextRenderer.MeasureText(g, Text, Font, new Size(Width, Height), TextFormatFlags.SingleLine);
+                int iconW = 18;
+                int gap = 7;
+                int totalW = iconW + gap + textSize.Width;
+                int startX = Math.Max(10, (Width - totalW) / 2);
+                int iconY = (Height - 14) / 2;
+                DrawDiscordLogo(g, startX, iconY, iconW, 14, Color.White);
+                Rectangle tRect = new Rectangle(startX + iconW + gap, 0, Width - (startX + iconW + gap) - 6, Height);
+                TextRenderer.DrawText(g, Text, Font, tRect, TextColor, TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                return;
+            }
+
             TextFormatFlags flags = (AlignLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter)
                 | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
             Rectangle rect = AlignLeft ? new Rectangle(10, 0, Width - 20, Height) : new Rectangle(2, 0, Width - 4, Height);
             TextRenderer.DrawText(g, Text, Font, rect, TextColor, flags);
+        }
+
+        private static void DrawDiscordLogo(Graphics g, float x, float y, float w, float h, Color color)
+        {
+            // Clean white Discord Clyde silhouette + two eye cutouts
+            using (GraphicsPath body = new GraphicsPath())
+            {
+                body.AddPolygon(new PointF[]
+                {
+                    new PointF(x + w * 0.28f, y + h * 0.08f),
+                    new PointF(x + w * 0.36f, y + h * 0.16f),
+                    new PointF(x + w * 0.64f, y + h * 0.16f),
+                    new PointF(x + w * 0.72f, y + h * 0.08f),
+                    new PointF(x + w * 0.88f, y + h * 0.20f),
+                    new PointF(x + w * 0.98f, y + h * 0.76f),
+                    new PointF(x + w * 0.76f, y + h * 0.94f),
+                    new PointF(x + w * 0.66f, y + h * 0.78f),
+                    new PointF(x + w * 0.34f, y + h * 0.78f),
+                    new PointF(x + w * 0.24f, y + h * 0.94f),
+                    new PointF(x + w * 0.02f, y + h * 0.76f),
+                    new PointF(x + w * 0.12f, y + h * 0.20f)
+                });
+                using (SolidBrush b = new SolidBrush(color))
+                {
+                    g.FillPath(b, body);
+                }
+            }
+            using (SolidBrush eye = new SolidBrush(Color.FromArgb(24, 28, 38)))
+            {
+                g.FillEllipse(eye, x + w * 0.26f, y + h * 0.40f, w * 0.17f, h * 0.22f);
+                g.FillEllipse(eye, x + w * 0.57f, y + h * 0.40f, w * 0.17f, h * 0.22f);
+            }
         }
     }
 
@@ -239,7 +286,7 @@ namespace AntigravityRPC
             _autoUpdateToggle.Toggled += delegate { _ctx.SetAutoUpdate(_autoUpdateToggle.Checked); };
 
             // Leaderboard button (y = 258)
-            _lbBtn = new FlatButtonControl("Join Leaderboard with Discord  ->")
+            _lbBtn = new FlatButtonControl("Join Leaderboard with Discord")
             {
                 Location = new Point(pad, 258),
                 Size = new Size(innerW, 34),
@@ -247,7 +294,8 @@ namespace AntigravityRPC
                 RestBackColor = Color.FromArgb(24, 28, 38),
                 HoverBackColor = Color.FromArgb(31, 36, 48),
                 BorderColor = Color.FromArgb(42, 48, 64),
-                TextColor = Color.FromArgb(236, 238, 245)
+                TextColor = Color.FromArgb(236, 238, 245),
+                ShowDiscordIcon = true
             };
             _lbBtn.Click += delegate
             {
@@ -355,13 +403,15 @@ namespace AntigravityRPC
             string lbUser = _ctx.ReadLeaderboardUsername();
             if (!string.IsNullOrEmpty(lbUser))
             {
-                _lbBtn.Text = "@" + lbUser + " · Synced   (Leave)";
+                _lbBtn.Text = "@" + lbUser + " · Synced  (Leave)";
                 _lbBtn.TextColor = Color.FromArgb(52, 211, 153);
+                _lbBtn.ShowDiscordIcon = true;
             }
             else
             {
-                _lbBtn.Text = "Join Leaderboard with Discord  ->";
+                _lbBtn.Text = "Join Leaderboard with Discord";
                 _lbBtn.TextColor = Color.FromArgb(236, 238, 245);
+                _lbBtn.ShowDiscordIcon = true;
             }
             _lbBtn.Invalidate();
             Invalidate();

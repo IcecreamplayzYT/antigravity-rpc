@@ -8,7 +8,8 @@ export const LEADERBOARD_API_URL = 'https://epophbfakokezttltugg.supabase.co/fun
 function openBrowserUrl(url) {
     try {
         if (process.platform === 'win32') {
-            spawn('cmd.exe', ['/c', 'start', '', url], {
+            // Use rundll32 FileProtocolHandler directly so Windows cmd.exe never truncates '&' query params
+            spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
                 detached: true,
                 stdio: 'ignore',
                 windowsHide: true,
