@@ -932,11 +932,6 @@
 
       <div class="ag-composer-wrap">
         <div class="ag-prompt-box" aria-label="Looping Antigravity prompt walkthrough">
-          <div class="ag-prompt-top">
-            <span id="ag-step-label">step 1 / 6 · /swarm</span>
-            <button type="button" class="ag-loop-ctrl" id="ag-loop-toggle" aria-label="Pause walkthrough">pause</button>
-          </div>
-
           <div class="ag-type-stage" aria-live="polite">
             <span><span id="ag-typed-text"></span><span class="ag-caret" aria-hidden="true"></span></span>
           </div>
@@ -1006,10 +1001,6 @@
               </div>
             </div>
             <a class="dcard-btn" href="#install">Install antigrav-rpc</a>
-          </div>
-          <div class="ag-demo-footer">
-            <span id="demo-tokens">88.30M tokens this week</span>
-            <span class="ag-demo-delta" id="demo-delta">live loop</span>
           </div>
         </div>
       </div>
@@ -1334,8 +1325,6 @@
     // Premade looping typing tutorial + custom dropdown + live Discord widget
     (function runLoopingWalkthrough() {
       const typedEl = document.getElementById('ag-typed-text');
-      const stepLbl = document.getElementById('ag-step-label');
-      const toggleBtn = document.getElementById('ag-loop-toggle');
       const sendBtn = document.getElementById('ag-send-btn');
       const dots = Array.from(document.querySelectorAll('#ag-step-dots .ag-step-dot'));
 
@@ -1347,8 +1336,6 @@
       const demoArt = document.getElementById('demo-art');
       const demoSub1 = document.getElementById('demo-sub1');
       const demoSub2 = document.getElementById('demo-sub2');
-      const demoTokens = document.getElementById('demo-tokens');
-      const demoDelta = document.getElementById('demo-delta');
 
       const scenes = [
         {
@@ -1445,7 +1432,6 @@
           setCustomModel(opt.dataset.model, opt.dataset.effort);
           dd.classList.remove('open');
           ddTrigger.setAttribute('aria-expanded', 'false');
-          demoDelta.textContent = 'model switched';
         });
       });
       document.addEventListener('click', () => {
@@ -1461,33 +1447,29 @@
         charIdx = 0;
         phase = 'typing';
         const s = scenes[sceneIdx];
-        stepLbl.textContent = `step ${sceneIdx + 1} / ${scenes.length} · ${s.tag}`;
         updateDots(sceneIdx);
         setCustomModel(s.model, s.effort);
 
         if (!s.prompt) {
-          typedEl.textContent = 'No input for 10m…';
+          typedEl.textContent = 'Ask anything, @ to mention, / for actions';
+          typedEl.classList.add('ag-placeholder-dim');
           setDemoWidget('idle', 'Chillin');
-          demoDelta.textContent = 'idle';
           stepTimer = setTimeout(() => {
-            if (paused) return;
             setDemoWidget('sleeping', 'Catching Zzzs');
-            demoDelta.textContent = 'away 10m+';
             stepTimer = setTimeout(() => {
-              if (!paused) startScene(sceneIdx + 1);
+              startScene(sceneIdx + 1);
             }, 2600);
           }, 1400);
           return;
         }
 
+        typedEl.classList.remove('ag-placeholder-dim');
         typedEl.textContent = '';
         setDemoWidget('thinking', 'Brainstorming');
-        demoDelta.textContent = 'typing…';
         tickTyping();
       }
 
       function tickTyping() {
-        if (paused) return;
         const s = scenes[sceneIdx];
         if (charIdx < s.prompt.length) {
           charIdx++;
@@ -1504,26 +1486,12 @@
           setDemoWidget(s.state, s.label);
           if (s.tokens > 0) {
             simWeeklyTokens += s.tokens;
-            demoTokens.textContent = `${formatSimM(simWeeklyTokens)} tokens this week`;
-            demoDelta.textContent = `+${(s.tokens / 1000).toFixed(1)}K tokens`;
           }
           stepTimer = setTimeout(() => {
-            if (!paused) startScene(sceneIdx + 1);
+            startScene(sceneIdx + 1);
           }, 2600);
         }, 280);
       }
-
-      toggleBtn.addEventListener('click', () => {
-        paused = !paused;
-        toggleBtn.textContent = paused ? 'play' : 'pause';
-        toggleBtn.setAttribute('aria-label', paused ? 'Play walkthrough' : 'Pause walkthrough');
-        if (!paused) {
-          if (phase === 'typing') tickTyping();
-          else startScene(sceneIdx + 1);
-        } else {
-          clearTimeout(stepTimer);
-        }
-      });
 
       sendBtn.addEventListener('click', () => startScene(sceneIdx + 1));
       dots.forEach((d) => {
