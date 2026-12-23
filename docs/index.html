@@ -170,13 +170,11 @@
       transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.12s ease;
     }
     .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
-    .btn-primary:hover .dl-arrow {
-      animation: dlArrowDrop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    .btn-primary .dl-arrow {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    @keyframes dlArrowDrop {
-      0%, 100% { transform: translateY(0); }
-      45% { transform: translateY(3px); }
-      70% { transform: translateY(-1px); }
+    .btn-primary:hover .dl-arrow {
+      transform: translateY(3px);
     }
     .btn-primary {
       background: var(--blue);
@@ -704,12 +702,22 @@
       flex-shrink: 0;
       transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .feat-cell:hover .ic-tray { transform: translateY(-2px) scale(1.1); }
-    .feat-cell .ic-clock .clock-hand {
-      transform-origin: 12px 12px;
-      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    .feat-cell .ic-tray .tray-screen {
+      stroke-dasharray: 72;
+      stroke-dashoffset: 0;
     }
-    .feat-cell:hover .ic-clock .clock-hand { transform: rotate(90deg); }
+    .feat-cell:hover .ic-tray .tray-screen {
+      animation: drawStroke72 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes drawStroke72 {
+      0% { stroke-dashoffset: 72; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .feat-cell .ic-clock .clock-sec {
+      transform-origin: 12px 12px;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .feat-cell:hover .ic-clock .clock-sec { transform: rotate(360deg); }
     .feat-cell .ic-bars .bar {
       transform-origin: 12px 20px;
       transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -717,11 +725,16 @@
     .feat-cell:hover .ic-bars .bar-1 { transform: scaleY(1.35); transition-delay: 0ms; }
     .feat-cell:hover .ic-bars .bar-2 { transform: scaleY(1.22); transition-delay: 55ms; }
     .feat-cell:hover .ic-bars .bar-3 { transform: scaleY(1.12); transition-delay: 110ms; }
-    .feat-cell:hover .ic-bolt { animation: boltZap 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
-    @keyframes boltZap {
-      0%, 100% { transform: scale(1) rotate(0deg); }
-      35% { transform: scale(1.2) rotate(-10deg); }
-      70% { transform: scale(1.08) rotate(5deg); }
+    .feat-cell .ic-bolt polygon {
+      stroke-dasharray: 64;
+      stroke-dashoffset: 0;
+    }
+    .feat-cell:hover .ic-bolt polygon {
+      animation: drawStroke64 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes drawStroke64 {
+      0% { stroke-dashoffset: 64; }
+      100% { stroke-dashoffset: 0; }
     }
     .feat-cell:hover .ic-shield { transform: scale(1.14); }
     .feat-cell:hover .ic-wrench { animation: wrenchTurn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
@@ -1162,7 +1175,7 @@
       <div class="feat-matrix">
         <div class="feat-cell">
           <div class="feat-head">
-            <svg class="ic-tray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <svg class="ic-tray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect class="tray-screen" x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <h3>Dark Tray App &amp; Auto-Updates</h3>
           </div>
           <p>Runs quietly in your Windows tray. Toggle RPC or project visibility, join the Discord leaderboard, and stay updated automatically.</p>
@@ -1170,7 +1183,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg class="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline class="clock-hand" points="12 6 12 12 16 14"/></svg>
+            <svg class="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="12" x2="15.5" y2="14"/><line class="clock-sec" x1="12" y1="12" x2="12" y2="6.5"/></svg>
             <h3>Cumulative Session Time</h3>
           </div>
           <p>Reads your local conversation transcripts to show lifetime hours across every chat alongside your live elapsed timer.</p>
