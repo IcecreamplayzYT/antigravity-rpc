@@ -143,21 +143,29 @@ drawText('ANTIGRAV-RPC', 360, 120, 9, [238, 241, 248, 255]);
 drawText('DISCORD RICH PRESENCE FOR', 360, 205, 4, [139, 148, 173, 255]);
 drawText('ANTIGRAVITY & GEMINI CLI', 360, 245, 4, [139, 148, 173, 255]);
 
-// 5. Weekly Stats Cards
+function drawTextCentered(text: string, boxX: number, boxY: number, boxW: number, boxH: number, scale: number, c: RGBA) {
+  const textW = text.length * 6 * scale - scale;
+  const textH = 7 * scale;
+  const x = boxX + Math.floor((boxW - textW) / 2);
+  const y = boxY + Math.floor((boxH - textH) / 2);
+  drawText(text, x, y, scale, c);
+}
+
+// 5. Weekly Stats Cards (centered with generous padding, zero overflow)
 // Card 1: Weekly Tokens
-fillRect(96, 366, 470, 92, [8, 9, 14, 255]);
-strokeRect(96, 366, 470, 92, 2, [34, 38, 56, 255]);
-drawText('30M+ TOKENS THIS WEEK', 124, 398, 4, [56, 189, 248, 255]);
+fillRect(96, 366, 520, 92, [8, 9, 14, 255]);
+strokeRect(96, 366, 520, 92, 2, [34, 38, 56, 255]);
+drawTextCentered('30M+ TOKENS THIS WEEK', 96, 366, 520, 92, 3, [56, 189, 248, 255]);
 
 // Card 2: Total Session Time
-fillRect(590, 366, 514, 92, [8, 9, 14, 255]);
-strokeRect(590, 366, 514, 92, 2, [34, 38, 56, 255]);
-drawText('277H+ SESSION TIME', 620, 398, 4, [52, 211, 153, 255]);
+fillRect(636, 366, 468, 92, [8, 9, 14, 255]);
+strokeRect(636, 366, 468, 92, 2, [34, 38, 56, 255]);
+drawTextCentered('277H+ SESSION TIME', 636, 366, 468, 92, 3, [52, 211, 153, 255]);
 
 // 6. npm Install Command Bar at bottom
 fillRect(96, 480, 1008, 76, [8, 9, 14, 255]);
 strokeRect(96, 480, 1008, 76, 2, [66, 133, 244, 255]);
-drawText('> NPX ANTIGRAV-RPC@LATEST SETUP', 130, 504, 4, [238, 241, 248, 255]);
+drawTextCentered('> NPX ANTIGRAV-RPC@LATEST SETUP', 96, 480, 1008, 76, 4, [238, 241, 248, 255]);
 
 fs.mkdirSync(path.dirname(OUT_PNG), { recursive: true });
 fs.writeFileSync(OUT_PNG, PNG.sync.write(png));
