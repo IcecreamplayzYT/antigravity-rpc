@@ -20,22 +20,26 @@
   <link rel="icon" type="image/svg+xml" href="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #08090e;
       --surface: #0f111a;
-      --surface-2: #151824;
-      --border: #222638;
+      --surface-2: #161926;
+      --border: #23283b;
+      --border-hi: #394263;
       --text: #eef1f8;
       --muted: #8b94ad;
-      --gem-blue: #4285f4;
-      --gem-cyan: #38bdf8;
+      --blue: #4285f4;
+      --cyan: #38bdf8;
+      --violet: #9b72cb;
+      --pink: #d96570;
       --green: #34d399;
       --discord-bg: #111214;
       --discord-btn: #4e5058;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--bg);
@@ -44,93 +48,200 @@
       min-height: 100vh;
     }
     a { color: inherit; }
-    .nav {
-      max-width: 1040px;
+
+    /* Top Nav */
+    .site-nav {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(8, 9, 14, 0.94);
+      border-bottom: 1px solid var(--border);
+    }
+    .sn-in {
+      max-width: 1060px;
       margin: 0 auto;
-      padding: 1.25rem 1.5rem;
+      padding: 0.9rem 1.5rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid var(--border);
+      gap: 1rem;
     }
-    .nav-brand {
+    .sn-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.98rem;
+    }
+    .sn-brand img { width: 28px; height: 28px; border-radius: 6px; image-rendering: pixelated; }
+    .sn-ver {
+      font-size: 0.72rem;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 0.1rem 0.45rem;
+      border-radius: 6px;
+      font-weight: 500;
+    }
+    .sn-links {
       display: flex;
       align-items: center;
-      gap: 0.65rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-weight: 600;
-      font-size: 0.98rem;
-      text-decoration: none;
+      gap: 1.35rem;
+      font-size: 0.86rem;
+      color: var(--muted);
     }
-    .nav-brand img { width: 28px; height: 28px; image-rendering: pixelated; border-radius: 6px; }
-    .nav-links { display: flex; align-items: center; gap: 1.25rem; font-size: 0.88rem; color: var(--muted); }
-    .nav-links a { text-decoration: none; transition: color 0.15s; }
-    .nav-links a:hover { color: var(--text); }
+    .sn-links a { text-decoration: none; transition: color 0.12s; }
+    .sn-links a:hover { color: var(--text); }
+    .sn-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.45rem 0.85rem;
+      border-radius: 8px;
+      background: var(--blue);
+      color: #fff;
+      border: 1px solid #5a95f7;
+      box-shadow: 2px 2px 0 #1e3a6d;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .sn-cta:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 #1e3a6d; }
+    @media (max-width: 720px) { .sn-links { display: none; } }
 
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 3.5rem 1.5rem 4.5rem; }
+    .wrap { max-width: 1060px; margin: 0 auto; padding: 3.5rem 1.5rem 5rem; }
 
+    /* Hero */
     .hero {
       display: grid;
-      grid-template-columns: 1.15fr 0.85fr;
-      gap: 2.5rem;
+      grid-template-columns: 1.12fr 0.88fr;
+      gap: 3rem;
       align-items: center;
-      margin-bottom: 3.5rem;
+      margin-bottom: 5rem;
     }
-    @media (max-width: 820px) {
-      .hero { grid-template-columns: 1fr; }
-    }
-    h1 {
-      font-size: clamp(2.2rem, 4.5vw, 3.1rem);
+    @media (max-width: 860px) { .hero { grid-template-columns: 1fr; gap: 2.25rem; } }
+
+    .hero h1 {
+      font-size: clamp(2.25rem, 4.4vw, 3.25rem);
       font-weight: 800;
-      letter-spacing: -0.03em;
-      line-height: 1.12;
-      margin-bottom: 1rem;
-      color: var(--text);
+      letter-spacing: -0.035em;
+      line-height: 1.1;
+      margin-bottom: 1.1rem;
+    }
+    .ink-highlight {
+      color: var(--cyan);
+      border-bottom: 3px solid var(--blue);
+      padding-bottom: 2px;
     }
     .lead {
       color: var(--muted);
-      font-size: 1.02rem;
+      font-size: 1.04rem;
       margin-bottom: 1.75rem;
-      max-width: 520px;
+      max-width: 530px;
     }
+
+    /* Chunky tactile custom buttons (claude-rpc offset-shadow feel, flat dark Gemini colors) */
     .cta-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.75rem;
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
     }
     .btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      padding: 0.76rem 1.3rem;
+      gap: 0.65rem;
+      padding: 0.78rem 1.25rem;
       border-radius: 10px;
+      text-decoration: none;
       font-weight: 600;
       font-size: 0.92rem;
-      text-decoration: none;
       cursor: pointer;
-      border: 1px solid var(--border);
-      transition: background 0.15s ease, border-color 0.15s ease;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.12s ease;
     }
+    .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
     .btn-primary {
-      background: var(--gem-blue);
+      background: var(--blue);
       color: #fff;
-      border-color: transparent;
+      border: 1px solid #5c98f8;
+      box-shadow: 3px 3px 0 #1b3668;
     }
-    .btn-primary:hover { background: #3b78e7; }
-    .btn-ghost {
+    .btn-primary:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #1b3668; }
+    .btn-primary:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #1b3668; }
+    .btn-sub {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 500;
+      opacity: 0.85;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .btn-surface {
       background: var(--surface);
       color: var(--text);
+      border: 1px solid var(--border-hi);
+      box-shadow: 3px 3px 0 #040508;
     }
-    .btn-ghost:hover { border-color: var(--gem-cyan); background: var(--surface-2); }
+    .btn-surface:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 #040508; border-color: var(--cyan); }
+    .btn-surface:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #040508; }
 
-    /* Interactive Discord Rich Presence Card Preview */
-    .discord-shell {
-      background: var(--discord-bg);
+    /* Inline Copy Box */
+    .copy-box {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.15rem;
+      border-radius: 10px;
+      padding: 0.65rem 0.75rem 0.65rem 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.86rem;
+      margin-bottom: 0.65rem;
     }
-    .discord-kicker {
+    .copy-box .ps1 { color: var(--cyan); user-select: none; font-weight: 700; }
+    .copy-box .cmd { flex: 1; overflow-x: auto; white-space: nowrap; color: var(--text); }
+    .copy-box button {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.35rem 0.75rem;
+      border-radius: 7px;
+      border: 1px solid var(--border-hi);
+      background: var(--surface-2);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .copy-box button:hover { border-color: var(--cyan); color: var(--cyan); }
+    .copy-box button.copied { background: var(--green); color: #08090e; border-color: var(--green); }
+    .install-note { font-size: 0.82rem; color: var(--muted); }
+    .hero-proof {
+      margin-top: 0.8rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .proof-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; }
+
+    /* Framed Interactive Discord Card */
+    .preview-frame {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.15rem;
+      box-shadow: 4px 4px 0 #040508;
+    }
+    .dcard {
+      background: var(--discord-bg);
+      border: 1px solid #26282e;
+      border-radius: 14px;
+      padding: 1.1rem;
+    }
+    .dcard-hdr {
       font-size: 0.72rem;
       font-weight: 700;
       text-transform: uppercase;
@@ -138,14 +249,10 @@
       color: #b5bac1;
       margin-bottom: 0.75rem;
     }
-    .discord-body {
-      display: flex;
-      gap: 0.95rem;
-      align-items: center;
-    }
-    .discord-art {
-      width: 84px;
-      height: 84px;
+    .dcard-row { display: flex; gap: 0.95rem; align-items: center; }
+    .dcard-art {
+      width: 86px;
+      height: 86px;
       border-radius: 16px;
       overflow: hidden;
       image-rendering: pixelated;
@@ -153,11 +260,12 @@
       background: #0d1117;
       transition: opacity 0.16s ease;
     }
-    .discord-meta { min-width: 0; flex: 1; }
-    .discord-title { font-weight: 700; font-size: 0.98rem; color: #f2f3f5; }
-    .discord-line { font-size: 0.85rem; color: #dbdee1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .discord-timer { font-size: 0.8rem; color: var(--green); font-family: 'JetBrains Mono', monospace; margin-top: 0.15rem; }
-    .discord-btn {
+    .dcard-meta { min-width: 0; flex: 1; }
+    .dcard-name { font-weight: 700; font-size: 0.98rem; color: #f2f3f5; }
+    .dcard-line { font-size: 0.85rem; color: #dbdee1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .dcard-line.dim { color: #b5bac1; }
+    .dcard-time { font-size: 0.8rem; color: var(--green); font-family: 'JetBrains Mono', monospace; margin-top: 0.15rem; }
+    .dcard-btn {
       display: block;
       width: 100%;
       margin-top: 0.95rem;
@@ -170,206 +278,486 @@
       font-weight: 600;
       text-decoration: none;
     }
-    .discord-btn:hover { background: #5c5f66; }
+    .dcard-btn:hover { background: #5c5f66; }
 
-    .state-tabs {
+    .preview-controls {
+      margin-top: 0.9rem;
       display: flex;
       flex-wrap: wrap;
       gap: 0.4rem;
-      margin-top: 0.9rem;
     }
     .state-tab {
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.73rem;
-      padding: 0.3rem 0.6rem;
+      padding: 0.3rem 0.62rem;
       border-radius: 7px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--bg);
       color: var(--muted);
       cursor: pointer;
     }
     .state-tab.active, .state-tab:hover {
       color: var(--text);
-      border-color: var(--gem-blue);
+      border-color: var(--blue);
       background: var(--surface-2);
     }
-
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 1.75rem;
-      margin-bottom: 1.5rem;
-    }
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 1.15rem;
-      gap: 1rem;
-      flex-wrap: wrap;
-    }
-    .panel h2 { font-size: 1.12rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
-    .prompt-mark { font-family: 'JetBrains Mono', monospace; color: var(--gem-cyan); }
-    .cmd-list { display: grid; gap: 0.85rem; }
-    .cmd-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.3rem; font-weight: 500; }
-    .cmd-row {
+    .preview-caption {
+      margin-top: 0.75rem;
+      font-size: 0.8rem;
+      color: var(--muted);
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 0.78rem 1rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.85rem;
-      overflow-x: auto;
+      flex-wrap: wrap;
     }
-    .copy-btn {
-      font-family: 'Inter', sans-serif;
+    .proj-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--cyan);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Sections */
+    section { margin-bottom: 5rem; }
+    .kicker {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
       font-size: 0.76rem;
-      font-weight: 600;
-      color: var(--gem-cyan);
+      color: var(--cyan);
+      text-transform: lowercase;
+      margin-bottom: 0.45rem;
+    }
+    section h2 {
+      font-size: clamp(1.5rem, 3vw, 2.05rem);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      margin-bottom: 0.65rem;
+    }
+    .sec-lead { color: var(--muted); font-size: 0.96rem; margin-bottom: 1.75rem; max-width: 620px; }
+
+    /* Sprite Strip Grid */
+    .sprite-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 0.85rem;
+    }
+    .sprite-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 0.8rem 0.6rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.12s ease, transform 0.1s ease;
+    }
+    .sprite-tile:hover { border-color: var(--cyan); transform: translateY(-2px); }
+    .sprite-tile img {
+      width: 68px;
+      height: 68px;
+      border-radius: 14px;
+      image-rendering: pixelated;
+      display: block;
+      margin: 0 auto 0.5rem;
+      background: #0d1117;
+    }
+    .sprite-tile strong { display: block; font-size: 0.82rem; font-family: 'JetBrains Mono', monospace; }
+    .sprite-tile span { font-size: 0.72rem; color: var(--muted); }
+
+    /* Install Tabs */
+    .install-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .install-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      padding: 0.5rem 0.75rem 0;
+      gap: 0.35rem;
+    }
+    .itab {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+      padding: 0.55rem 0.9rem;
+      border: 1px solid transparent;
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .itab svg { width: 15px; height: 15px; }
+    .itab.active {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .install-pane { padding: 1.5rem; display: none; }
+    .install-pane.active { display: block; }
+    .pane-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+
+    /* Features Grid */
+    .feat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+    }
+    .feat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.35rem;
+    }
+    .feat-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
       background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 0.32rem 0.7rem;
-      cursor: pointer;
-      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--cyan);
+      margin-bottom: 0.85rem;
     }
-    .copy-btn:hover { border-color: var(--gem-cyan); }
+    .feat-icon svg { width: 18px; height: 18px; }
+    .feat-card h3 { font-size: 0.98rem; font-weight: 700; margin-bottom: 0.35rem; }
+    .feat-card p { font-size: 0.86rem; color: var(--muted); }
 
+    /* How it works (3 pieces) */
+    .how-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1rem;
+    }
+    .how-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.4rem;
+    }
+    .how-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--cyan);
+      margin-bottom: 0.4rem;
+    }
+    .how-card h3 { font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; margin-bottom: 0.45rem; }
+    .how-card p { font-size: 0.86rem; color: var(--muted); }
+
+    /* Stats */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
       gap: 1rem;
     }
     .stat-card {
-      background: var(--bg);
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 1.15rem;
+      border-radius: 14px;
+      padding: 1.35rem;
     }
-    .stat-val {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 1.7rem;
-      font-weight: 700;
-      color: var(--text);
+    .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 1.85rem; font-weight: 700; }
+    .stat-lbl { font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; }
+
+    /* Closing CTA */
+    .closing {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 2.25rem;
+      text-align: center;
     }
-    .stat-lbl { font-size: 0.8rem; color: var(--muted); margin-top: 0.2rem; }
+    .closing h2 { margin-bottom: 0.5rem; }
+    .closing p { color: var(--muted); margin-bottom: 1.5rem; font-size: 0.95rem; }
+    .closing .cta-row { justify-content: center; margin-bottom: 0; }
 
     footer {
-      text-align: center;
+      border-top: 1px solid var(--border);
+      padding-top: 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
       color: var(--muted);
       font-size: 0.84rem;
-      margin-top: 3rem;
-      padding-top: 1.5rem;
-      border-top: 1px solid var(--border);
     }
-    footer a { color: var(--gem-cyan); text-decoration: none; }
+    footer a { color: var(--cyan); text-decoration: none; }
     footer a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
-  <nav class="nav">
-    <a class="nav-brand" href="./">
-      <img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/logo.svg" alt="logo" />
-      <span>antigrav-rpc</span>
-    </a>
-    <div class="nav-links">
-      <a href="#install">Install</a>
-      <a href="#dashboard">Dashboard</a>
-      <a href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest">Releases</a>
-      <a href="https://github.com/IcecreamplayzYT/antigravity-rpc">GitHub</a>
+  <nav class="site-nav" aria-label="site">
+    <div class="sn-in">
+      <a class="sn-brand" href="./">
+        <img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/logo.svg" alt="" />
+        <span>antigrav-rpc</span>
+        <span class="sn-ver">v1.4.0</span>
+      </a>
+      <div class="sn-links">
+        <a href="#states">states</a>
+        <a href="#features">features</a>
+        <a href="#how">how it works</a>
+        <a href="#dashboard">stats</a>
+        <a href="https://github.com/IcecreamplayzYT/antigravity-rpc">github</a>
+      </div>
+      <a class="sn-cta" href="#install">install -&gt;</a>
     </div>
   </nav>
 
   <main class="wrap">
-    <section class="hero">
+    <header class="hero">
       <div>
-        <h1>Show what you're building on Discord.</h1>
+        <h1>your <span class="ink-highlight">antigravity</span> session,<br/>live on discord.</h1>
         <p class="lead">
-          Discord Rich Presence for Antigravity and Gemini CLI with animated pixel-art sprites,
-          live model, cumulative session time, and weekly token totals.
+          Discord Rich Presence for Antigravity and Gemini CLI. Shows your live model,
+          animated pixel-art states, current project, cumulative session time, and weekly tokens.
         </p>
+
         <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
-            Get AntigravityRPC.exe
+          <a class="btn btn-primary" id="primary-cta" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>
+              <span id="primary-cta-label">Download AntigravityRPC.exe</span>
+              <span class="btn-sub" id="primary-cta-sub">Windows tray app (auto-starts)</span>
+            </span>
           </a>
-          <a class="btn btn-ghost" href="#install">
-            Get via npm / CLI
+          <a class="btn btn-surface" href="https://github.com/IcecreamplayzYT/antigravity-rpc">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.95c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.58.24 2.75.12 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.7 5.39-5.26 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/></svg>
+            <span>GitHub</span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest">
-            All Releases
-          </a>
+        </div>
+
+        <div class="copy-box">
+          <span class="ps1">&gt;</span>
+          <span class="cmd" id="hero-cmd">npx antigrav-rpc@latest setup</span>
+          <button type="button" onclick="copyText('hero-cmd', this)">copy</button>
+        </div>
+        <p class="install-note">One command installs hooks, sets up the agent skill, and starts the background RPC.</p>
+
+        <div class="hero-proof">
+          <span class="proof-dot"></span>
+          <span id="proof-line">Loading live totals...</span>
         </div>
       </div>
 
-      <div>
-        <div class="discord-shell">
-          <div class="discord-kicker">Playing</div>
-          <div class="discord-body">
-            <img id="preview-art" class="discord-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
-            <div class="discord-meta">
-              <div class="discord-title">Antigravity</div>
-              <div class="discord-line" id="preview-sub1">Cookin Code</div>
-              <div class="discord-line" style="color:#b5bac1;">Gemini 4 Hydrogen</div>
-              <div class="discord-timer">00:42:18</div>
+      <div class="preview-frame">
+        <div class="dcard">
+          <div class="dcard-hdr">Playing</div>
+          <div class="dcard-row">
+            <img id="preview-art" class="dcard-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
+            <div class="dcard-meta">
+              <div class="dcard-name">Antigravity</div>
+              <div class="dcard-line" id="preview-sub1">Cookin Code</div>
+              <div class="dcard-line dim">Gemini 4 Hydrogen</div>
+              <div class="dcard-time" id="preview-timer">00:42:18 elapsed</div>
             </div>
           </div>
-          <a class="discord-btn" href="#install">Install antigrav-rpc</a>
+          <a class="dcard-btn" href="#install">Install antigrav-rpc</a>
         </div>
 
-        <div class="state-tabs" id="state-tabs">
-          <button class="state-tab active" data-state="coding" data-label="Cookin Code">coding</button>
-          <button class="state-tab" data-state="thinking" data-label="Brainstorming">thinking</button>
-          <button class="state-tab" data-state="planning" data-label="Scheming">planning</button>
-          <button class="state-tab" data-state="searching" data-label="Digging Around">searching</button>
-          <button class="state-tab" data-state="swarm" data-label="Swarm Mode">swarm</button>
-          <button class="state-tab" data-state="terminal" data-label="Terminal Wizardry">running</button>
-          <button class="state-tab" data-state="idle" data-label="Chillin">idle</button>
-          <button class="state-tab" data-state="sleeping" data-label="Catching Zzzs">sleeping</button>
+        <div class="preview-controls" id="state-tabs">
+          <button class="state-tab active" data-state="coding" data-label="Cookin Code" data-desc="editing files or writing code">coding</button>
+          <button class="state-tab" data-state="thinking" data-label="Brainstorming" data-desc="model reasoning before tool calls">thinking</button>
+          <button class="state-tab" data-state="planning" data-label="Scheming" data-desc="drafting implementation plans">planning</button>
+          <button class="state-tab" data-state="searching" data-label="Digging Around" data-desc="reading files and searching docs">searching</button>
+          <button class="state-tab" data-state="swarm" data-label="Swarm Mode" data-desc="running /swarm multi-agent workers">swarm</button>
+          <button class="state-tab" data-state="terminal" data-label="Terminal Wizardry" data-desc="running builds, tests, or scripts">running</button>
+          <button class="state-tab" data-state="idle" data-label="Chillin" data-desc="ready for your next prompt">idle</button>
+          <button class="state-tab" data-state="sleeping" data-label="Catching Zzzs" data-desc="away for 10+ minutes">sleeping</button>
+        </div>
+
+        <div class="preview-caption">
+          <span id="preview-explain">editing files or writing code</span>
+          <label class="proj-toggle">
+            <input type="checkbox" id="toggle-project" checked />
+            show project
+          </label>
+        </div>
+      </div>
+    </header>
+
+    <section id="states">
+      <span class="kicker">8 live sprites</span>
+      <h2>animated pixel art for every phase.</h2>
+      <p class="sec-lead">Click any state below to preview it live on the Discord card above. Built around the official Gemini CLI pixel arrow.</p>
+      <div class="sprite-grid" id="sprite-gallery">
+        <div class="sprite-tile" data-state="coding"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="coding" /><strong>coding</strong><span>Cookin Code</span></div>
+        <div class="sprite-tile" data-state="thinking"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_thinking.gif" alt="thinking" /><strong>thinking</strong><span>Brainstorming</span></div>
+        <div class="sprite-tile" data-state="planning"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_planning.gif" alt="planning" /><strong>planning</strong><span>Scheming</span></div>
+        <div class="sprite-tile" data-state="searching"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_searching.gif" alt="searching" /><strong>searching</strong><span>Digging Around</span></div>
+        <div class="sprite-tile" data-state="swarm"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_swarm.gif" alt="swarm" /><strong>swarm</strong><span>Swarm Mode</span></div>
+        <div class="sprite-tile" data-state="terminal"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_terminal.gif" alt="running" /><strong>running</strong><span>Terminal Wizardry</span></div>
+        <div class="sprite-tile" data-state="idle"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_idle.gif" alt="idle" /><strong>idle</strong><span>Chillin</span></div>
+        <div class="sprite-tile" data-state="sleeping"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_sleeping.gif" alt="sleeping" /><strong>sleeping</strong><span>Catching Zzzs</span></div>
+      </div>
+    </section>
+
+    <section id="install">
+      <span class="kicker">quick install</span>
+      <h2>one file or one command.</h2>
+      <p class="sec-lead">Pick the easiest setup for your OS. No Discord Developer Portal setup required.</p>
+
+      <div class="install-shell">
+        <div class="install-tabs" role="tablist">
+          <button class="itab active" data-pane="pane-exe">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 3.5 11 2v9.5H2V3.5Zm10-1.6L22 .5v11H12V1.9ZM2 12.5h9V22l-9-1.4v-8.1Zm10 0h10v11l-10-1.4v-9.6Z"/></svg>
+            Windows Tray (.exe)
+          </button>
+          <button class="itab" data-pane="pane-npm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            npm / npx
+          </button>
+          <button class="itab" data-pane="pane-scripts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9l3 3-3 3"/><line x1="13" y1="15" x2="17" y2="15"/></svg>
+            One-Liners
+          </button>
+        </div>
+
+        <div class="install-pane active" id="pane-exe">
+          <p class="pane-desc">Download once and double-click. Adds a dark tray icon to turn RPC off/on, toggle Show Current Project, and auto-starts whenever Antigravity opens.</p>
+          <div class="cta-row" style="margin-bottom:1rem;">
+            <a class="btn btn-primary" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              Download AntigravityRPC.exe
+            </a>
+            <a class="btn btn-surface" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest">
+              All Release Assets
+            </a>
+          </div>
+          <div class="copy-box">
+            <span class="ps1">&gt;</span>
+            <span class="cmd" id="cmd-uninst">AntigravityRPC.exe --uninstall</span>
+            <button type="button" onclick="copyText('cmd-uninst', this)">copy</button>
+          </div>
+        </div>
+
+        <div class="install-pane" id="pane-npm">
+          <p class="pane-desc">Works on Windows, macOS, and Linux with Node 18+. Wires Antigravity &amp; Gemini CLI hooks and starts the daemon automatically.</p>
+          <div class="copy-box">
+            <span class="ps1">$</span>
+            <span class="cmd" id="cmd-npx2">npx antigrav-rpc@latest setup</span>
+            <button type="button" onclick="copyText('cmd-npx2', this)">copy</button>
+          </div>
+          <div class="copy-box">
+            <span class="ps1">$</span>
+            <span class="cmd" id="cmd-global">npm install -g antigrav-rpc &amp;&amp; antigrav-rpc setup</span>
+            <button type="button" onclick="copyText('cmd-global', this)">copy</button>
+          </div>
+        </div>
+
+        <div class="install-pane" id="pane-scripts">
+          <p class="pane-desc">One-line shell installers for PowerShell and Bash.</p>
+          <div class="copy-box">
+            <span class="ps1">PS&gt;</span>
+            <span class="cmd" id="cmd-ps">irm https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/install.ps1 | iex</span>
+            <button type="button" onclick="copyText('cmd-ps', this)">copy</button>
+          </div>
+          <div class="copy-box">
+            <span class="ps1">$</span>
+            <span class="cmd" id="cmd-sh">curl -fsSL https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/install.sh | bash</span>
+            <button type="button" onclick="copyText('cmd-sh', this)">copy</button>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="panel" id="install">
-      <div class="panel-head">
-        <h2><span class="prompt-mark">&gt;_</span> Install</h2>
-        <a class="btn btn-ghost" style="padding:0.45rem 0.9rem;font-size:0.82rem;" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
-          Download Windows Tray App (.exe)
-        </a>
-      </div>
-      <div class="cmd-list">
-        <div>
-          <div class="cmd-label">npx (macOS / Linux / Windows)</div>
-          <div class="cmd-row">
-            <code id="cmd-npx">npx antigrav-rpc@latest setup</code>
-            <button class="copy-btn" onclick="copyCmd('cmd-npx', this)">Copy</button>
+    <section id="features">
+      <span class="kicker">features</span>
+      <h2>built for antigravity &amp; gemini cli.</h2>
+      <p class="sec-lead">Everything you want on your Discord card without getting in your way.</p>
+
+      <div class="feat-grid">
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           </div>
+          <h3>dark tray app</h3>
+          <p>Runs quietly in your Windows tray. Turn RPC off or on, toggle project visibility, or restart with one click.</p>
         </div>
-        <div>
-          <div class="cmd-label">Global npm install</div>
-          <div class="cmd-row">
-            <code id="cmd-npm">npm install -g antigrav-rpc &amp;&amp; antigrav-rpc setup</code>
-            <button class="copy-btn" onclick="copyCmd('cmd-npm', this)">Copy</button>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           </div>
+          <h3>cumulative session time</h3>
+          <p>Reads your local conversation transcripts to show total hours spent across every chat, plus live elapsed timer.</p>
         </div>
-        <div>
-          <div class="cmd-label">Windows PowerShell one-liner</div>
-          <div class="cmd-row">
-            <code id="cmd-ps">irm https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/install.ps1 | iex</code>
-            <button class="copy-btn" onclick="copyCmd('cmd-ps', this)">Copy</button>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
           </div>
+          <h3>weekly token totals</h3>
+          <p>Sums input, output, and cache tokens over the last 7 days from local logs and rotates them onto your card.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          </div>
+          <h3>live model &amp; effort sync</h3>
+          <p>Automatically picks up model switches (Gemini 4 Hydrogen, Carbon, Claude Opus 5.5) and effort level on hover.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          </div>
+          <h3>project privacy toggle</h3>
+          <p>Show or hide your current workspace name anytime from the tray menu or with <code>antigrav-rpc config --no-show-project</code>.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          </div>
+          <h3>non-blocking hooks + skill</h3>
+          <p>Uses non-blocking lifecycle hooks and an Agent Skill so tool execution is never blocked even if Discord is closed.</p>
         </div>
       </div>
     </section>
 
-    <section class="panel" id="dashboard">
-      <div class="panel-head">
-        <h2><span class="prompt-mark">&gt;_</span> Community Dashboard</h2>
+    <section id="how">
+      <span class="kicker">architecture</span>
+      <h2>three small pieces, glued by json.</h2>
+      <p class="sec-lead">No heavy Electron wrapper. Just short-lived hooks, an incremental log scanner, and one tiny IPC daemon.</p>
+
+      <div class="how-grid">
+        <div class="how-card">
+          <div class="how-num">01 / hook</div>
+          <h3>hook.ts</h3>
+          <p>Fires on Antigravity &amp; Gemini CLI lifecycle events, writes the current activity state atomically to <code>state.json</code>, and exits immediately.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-num">02 / scanner</div>
+          <h3>scanner.ts</h3>
+          <p>Incrementally scans local <code>transcript.jsonl</code> logs using file mtime/size caching to track active model, lifetime hours, and 7-day tokens.</p>
+        </div>
+        <div class="how-card">
+          <div class="how-num">03 / daemon</div>
+          <h3>daemon.ts</h3>
+          <p>Watches <code>state.json</code>, rotates Subtitle 1 every 15 seconds, and pushes live Rich Presence frames to Discord's local IPC socket.</p>
+        </div>
       </div>
+    </section>
+
+    <section id="dashboard">
+      <span class="kicker">community stats</span>
+      <h2>live dashboard.</h2>
+      <p class="sec-lead">Aggregated totals backed by Supabase. Personal dashboard views coming soon.</p>
       <div class="stats-grid">
         <div class="stat-card">
           <div class="stat-val" id="stat-installs">--</div>
@@ -386,8 +774,25 @@
       </div>
     </section>
 
+    <section class="closing">
+      <h2>get it on your profile in thirty seconds.</h2>
+      <p>Download the Windows tray app or install from the terminal.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
+          Download AntigravityRPC.exe
+        </a>
+        <a class="btn btn-surface" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest">
+          View Releases
+        </a>
+        <a class="btn btn-surface" href="https://github.com/IcecreamplayzYT/antigravity-rpc">
+          Star on GitHub
+        </a>
+      </div>
+    </section>
+
     <footer>
-      Inspired by <a href="https://github.com/rar-file/claude-rpc" target="_blank" rel="noopener">rar-file/claude-rpc</a> by <a href="https://github.com/rar-file" target="_blank" rel="noopener">rar-file</a> · Built for Antigravity &amp; Gemini CLI.
+      <div>Inspired by <a href="https://github.com/rar-file/claude-rpc" target="_blank" rel="noopener">rar-file/claude-rpc</a> by <a href="https://github.com/rar-file" target="_blank" rel="noopener">rar-file</a>.</div>
+      <div>MIT License · Built for Antigravity &amp; Gemini CLI</div>
     </footer>
   </main>
 
@@ -396,7 +801,46 @@
     const SUPABASE_KEY = 'sb_publishable_-atluB9CS8PiJQEl5FWxpw_zp0Rl4_O';
     const SPRITE_BASE = 'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
 
-    // Preload all 8 GitHub GIFs into memory
+    // Detect OS for hero primary button label
+    (function detectOS() {
+      const ua = navigator.userAgent.toLowerCase();
+      const lbl = document.getElementById('primary-cta-label');
+      const sub = document.getElementById('primary-cta-sub');
+      const cta = document.getElementById('primary-cta');
+      if (ua.includes('mac')) {
+        lbl.textContent = 'Install for macOS';
+        sub.textContent = 'npx antigrav-rpc@latest setup';
+        cta.href = '#install';
+      } else if (ua.includes('linux')) {
+        lbl.textContent = 'Install for Linux';
+        sub.textContent = 'npx antigrav-rpc@latest setup';
+        cta.href = '#install';
+      }
+    })();
+
+    // Copy helper
+    function copyText(id, btn) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+        btn.textContent = 'copied!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'copy';
+          btn.classList.remove('copied');
+        }, 1500);
+      });
+    }
+
+    // Install tabs
+    document.querySelectorAll('.itab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.itab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.install-pane').forEach((p) => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(tab.dataset.pane).classList.add('active');
+      });
+    });
+
+    // Preload GitHub GIFs & fade-transition only once loaded
     const loadedSprites = new Set(['coding']);
     ['thinking', 'planning', 'searching', 'swarm', 'terminal', 'idle', 'sleeping'].forEach((s) => {
       const img = new Image();
@@ -404,57 +848,79 @@
       img.src = `${SPRITE_BASE}/gemini_${s}.gif`;
     });
 
-    function copyCmd(id, btn) {
-      navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
-        btn.textContent = 'Copied';
-        setTimeout(() => (btn.textContent = 'Copy'), 1500);
-      });
-    }
-
     let currentLabel = 'Cookin Code';
     let cycleIdx = 0;
     let activeReqId = 0;
-    const cycleSamples = () => [currentLabel, 'Working on antigrav-rpc', '277h 44m total session time', '30M tokens this week'];
+
+    function getCycleLines() {
+      const showProj = document.getElementById('toggle-project').checked;
+      const lines = [currentLabel];
+      if (showProj) lines.push('Working on antigrav-rpc');
+      lines.push('278h total session time', '30M tokens this week');
+      return lines;
+    }
+
+    function selectState(state) {
+      const tab = document.querySelector(`#state-tabs .state-tab[data-state="${state}"]`);
+      if (!tab) return;
+      document.querySelectorAll('#state-tabs .state-tab').forEach((b) => b.classList.remove('active'));
+      tab.classList.add('active');
+      currentLabel = tab.dataset.label;
+      document.getElementById('preview-sub1').textContent = currentLabel;
+      document.getElementById('preview-explain').textContent = tab.dataset.desc;
+      cycleIdx = 0;
+
+      const artEl = document.getElementById('preview-art');
+      const nextUrl = `${SPRITE_BASE}/gemini_${state}.gif`;
+      const reqId = ++activeReqId;
+
+      if (loadedSprites.has(state)) {
+        artEl.style.opacity = '0.25';
+        requestAnimationFrame(() => {
+          if (reqId !== activeReqId) return;
+          artEl.src = nextUrl;
+          artEl.style.opacity = '1';
+        });
+      } else {
+        artEl.style.opacity = '0.4';
+        const loader = new Image();
+        loader.onload = () => {
+          loadedSprites.add(state);
+          if (reqId !== activeReqId) return;
+          artEl.src = nextUrl;
+          artEl.style.opacity = '1';
+        };
+        loader.src = nextUrl;
+      }
+    }
 
     document.querySelectorAll('#state-tabs .state-tab').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#state-tabs .state-tab').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        const state = btn.dataset.state;
-        currentLabel = btn.dataset.label;
-        document.getElementById('preview-sub1').textContent = currentLabel;
-        cycleIdx = 0;
-
-        const artEl = document.getElementById('preview-art');
-        const nextUrl = `${SPRITE_BASE}/gemini_${state}.gif`;
-        const reqId = ++activeReqId;
-
-        if (loadedSprites.has(state)) {
-          artEl.style.opacity = '0.25';
-          requestAnimationFrame(() => {
-            if (reqId !== activeReqId) return;
-            artEl.src = nextUrl;
-            artEl.style.opacity = '1';
-          });
-        } else {
-          artEl.style.opacity = '0.4';
-          const loader = new Image();
-          loader.onload = () => {
-            loadedSprites.add(state);
-            if (reqId !== activeReqId) return;
-            artEl.src = nextUrl;
-            artEl.style.opacity = '1';
-          };
-          loader.src = nextUrl;
-        }
+      btn.addEventListener('click', () => selectState(btn.dataset.state));
+    });
+    document.querySelectorAll('#sprite-gallery .sprite-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        selectState(tile.dataset.state);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
 
+    // Live ticking elapsed timer & subtitle cycle
+    let elapsedSecs = 42 * 60 + 18;
     setInterval(() => {
-      cycleIdx = (cycleIdx + 1) % 4;
-      document.getElementById('preview-sub1').textContent = cycleSamples()[cycleIdx];
+      elapsedSecs++;
+      const h = String(Math.floor(elapsedSecs / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsedSecs % 3600) / 60)).padStart(2, '0');
+      const s = String(elapsedSecs % 60).padStart(2, '0');
+      document.getElementById('preview-timer').textContent = `${h}:${m}:${s} elapsed`;
+    }, 1000);
+
+    setInterval(() => {
+      const lines = getCycleLines();
+      cycleIdx = (cycleIdx + 1) % lines.length;
+      document.getElementById('preview-sub1').textContent = lines[cycleIdx];
     }, 4000);
 
+    // Fetch live Supabase totals
     async function loadStats() {
       try {
         const res = await fetch(`${SUPABASE_URL}/rest/v1/antigrav_rpc_stats?select=*&limit=1`, {
@@ -463,14 +929,17 @@
         if (!res.ok) throw new Error(res.statusText);
         const rows = await res.json();
         const row = rows[0] || { total_installs: 1, total_hours: 277.7, weekly_tokens: 88300000 };
-        document.getElementById('stat-installs').textContent = Number(row.total_installs).toLocaleString();
-        document.getElementById('stat-hours').textContent = `${Math.round(Number(row.total_hours)).toLocaleString()}h`;
+        const hours = Math.round(Number(row.total_hours));
         const m = (Number(row.weekly_tokens) / 1e6).toFixed(1).replace(/\.0$/, '');
+        document.getElementById('stat-installs').textContent = Number(row.total_installs).toLocaleString();
+        document.getElementById('stat-hours').textContent = `${hours.toLocaleString()}h`;
         document.getElementById('stat-tokens').textContent = `${m}M`;
+        document.getElementById('proof-line').textContent = `${hours.toLocaleString()}h tracked · ${m}M tokens this week`;
       } catch {
         document.getElementById('stat-installs').textContent = '1';
         document.getElementById('stat-hours').textContent = '278h';
         document.getElementById('stat-tokens').textContent = '88.3M';
+        document.getElementById('proof-line').textContent = '278h tracked · 88.3M tokens this week';
       }
     }
     loadStats();
