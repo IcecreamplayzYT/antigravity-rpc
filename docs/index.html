@@ -170,6 +170,14 @@
       transition: transform 0.1s ease, box-shadow 0.1s ease, border-color 0.12s ease;
     }
     .btn svg { width: 18px; height: 18px; flex-shrink: 0; }
+    .btn-primary:hover .dl-arrow {
+      animation: dlArrowDrop 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+    }
+    @keyframes dlArrowDrop {
+      0%, 100% { transform: translateY(0); }
+      45% { transform: translateY(3px); }
+      70% { transform: translateY(-1px); }
+    }
     .btn-primary {
       background: var(--blue);
       color: #fff;
@@ -327,35 +335,49 @@
       color: var(--cyan);
       cursor: pointer;
       user-select: none;
+      position: relative;
     }
     .proj-toggle input[type="checkbox"] {
-      appearance: none;
-      -webkit-appearance: none;
-      width: 16px;
-      height: 16px;
+      position: absolute;
+      opacity: 0;
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      cursor: pointer;
+    }
+    .proj-check-box {
+      width: 18px;
+      height: 18px;
       border-radius: 5px;
       border: 1px solid var(--border-hi);
       background: var(--bg);
-      cursor: pointer;
-      display: inline-grid;
-      place-content: center;
-      transition: background-color 0.12s ease, border-color 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
-    .proj-toggle input[type="checkbox"]::after {
-      content: '';
-      width: 9px;
-      height: 9px;
-      transform: scale(0);
-      transition: transform 0.1s ease;
-      background: #08090e;
-      clip-path: polygon(14% 48%, 0 62%, 42% 100%, 100% 22%, 85% 10%, 40% 72%);
+    .proj-check-box svg { width: 12px; height: 12px; overflow: visible; }
+    .proj-check-box path {
+      stroke: #08090e;
+      stroke-width: 2.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      fill: none;
+      stroke-dasharray: 22;
+      stroke-dashoffset: 22;
+      transition: stroke-dashoffset 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .proj-toggle input[type="checkbox"]:checked {
+    .proj-toggle input[type="checkbox"]:checked + .proj-check-box {
       background: var(--cyan);
       border-color: var(--cyan);
+      transform: scale(1.06);
     }
-    .proj-toggle input[type="checkbox"]:checked::after {
-      transform: scale(1);
+    .proj-toggle input[type="checkbox"]:checked + .proj-check-box path {
+      stroke-dashoffset: 0;
+    }
+    .proj-toggle input[type="checkbox"]:focus-visible + .proj-check-box {
+      outline: 2px solid var(--cyan);
+      outline-offset: 2px;
     }
 
     /* Sections */
@@ -539,7 +561,7 @@
       gap: 0.5rem;
       min-width: 0;
     }
-    .ag-dd-opt-left svg, #ag-dd-icon svg { width: 15px; height: 15px; flex-shrink: 0; display: block; }
+    .ag-dd-opt-left img, #ag-dd-icon img { width: 16px; height: 16px; flex-shrink: 0; display: block; object-fit: contain; }
     #ag-dd-icon { display: inline-flex; align-items: center; }
     .ag-dd-opt:hover { background: #1f2536; }
     .ag-dd-opt.selected { background: #1a2438; color: var(--cyan); font-weight: 600; }
@@ -680,6 +702,33 @@
       height: 17px;
       color: var(--cyan);
       flex-shrink: 0;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .feat-cell:hover .ic-tray { transform: translateY(-2px) scale(1.1); }
+    .feat-cell .ic-clock .clock-hand {
+      transform-origin: 12px 12px;
+      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .feat-cell:hover .ic-clock .clock-hand { transform: rotate(90deg); }
+    .feat-cell .ic-bars .bar {
+      transform-origin: 12px 20px;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .feat-cell:hover .ic-bars .bar-1 { transform: scaleY(1.35); transition-delay: 0ms; }
+    .feat-cell:hover .ic-bars .bar-2 { transform: scaleY(1.22); transition-delay: 55ms; }
+    .feat-cell:hover .ic-bars .bar-3 { transform: scaleY(1.12); transition-delay: 110ms; }
+    .feat-cell:hover .ic-bolt { animation: boltZap 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes boltZap {
+      0%, 100% { transform: scale(1) rotate(0deg); }
+      35% { transform: scale(1.2) rotate(-10deg); }
+      70% { transform: scale(1.08) rotate(5deg); }
+    }
+    .feat-cell:hover .ic-shield { transform: scale(1.14); }
+    .feat-cell:hover .ic-wrench { animation: wrenchTurn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1); }
+    @keyframes wrenchTurn {
+      0%, 100% { transform: rotate(0deg); }
+      40% { transform: rotate(-24deg); }
+      75% { transform: rotate(10deg); }
     }
     .feat-head h3 {
       font-size: 0.98rem;
@@ -872,7 +921,10 @@
 
         <div class="cta-row">
           <a class="btn btn-primary" id="primary-cta" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <g class="dl-arrow"><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></g>
+            </svg>
             <span>
               <span id="primary-cta-label">Download AntigravityRPC.exe</span>
               <span class="btn-sub" id="primary-cta-sub">Windows tray app (auto-starts)</span>
@@ -927,6 +979,9 @@
           <span id="preview-explain">editing files or writing code</span>
           <label class="proj-toggle">
             <input type="checkbox" id="toggle-project" checked />
+            <span class="proj-check-box" aria-hidden="true">
+              <svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></svg>
+            </span>
             show project
           </label>
         </div>
@@ -957,22 +1012,10 @@
             <div class="ag-prompt-bar">
               <div class="ag-bar-left">
                 <span class="ag-plus-btn" aria-hidden="true">+</span>
-                <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-                  <defs>
-                    <linearGradient id="gemSpark" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stop-color="#ef4444"/>
-                      <stop offset="35%" stop-color="#f59e0b"/>
-                      <stop offset="68%" stop-color="#10b981"/>
-                      <stop offset="100%" stop-color="#3b82f6"/>
-                    </linearGradient>
-                  </defs>
-                </svg>
                 <div class="ag-dd" id="ag-model-dd">
                   <button type="button" class="ag-dd-btn" id="ag-dd-trigger" aria-haspopup="listbox" aria-expanded="false">
                     <span id="ag-dd-icon" aria-hidden="true">
-                      <svg width="15" height="15" viewBox="0 0 24 24">
-                        <path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/>
-                      </svg>
+                      <img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/google-gemini/default.svg" alt="" />
                     </span>
                     <span id="ag-dd-label">Gemini 4 Hydrogen <span class="ag-eff-muted">Med</span></span>
                     <svg class="ag-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0z"/></svg>
@@ -981,28 +1024,28 @@
                   <div class="ag-dd-menu" role="listbox" aria-label="Choose model">
                     <button type="button" class="ag-dd-opt selected" data-model="Gemini 4 Hydrogen" data-effort="Med" data-brand="gemini">
                       <span class="ag-dd-opt-left">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/google-gemini/default.svg" alt="" />
                         <span>Gemini 4 Hydrogen</span>
                       </span>
                       <span class="eff">Med</span>
                     </button>
                     <button type="button" class="ag-dd-opt" data-model="Gemini 4 Neon" data-effort="Medium" data-brand="gemini">
                       <span class="ag-dd-opt-left">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/google-gemini/default.svg" alt="" />
                         <span>Gemini 4 Neon</span>
                       </span>
                       <span class="eff">Medium</span>
                     </button>
                     <button type="button" class="ag-dd-opt" data-model="Gemini 4 Carbon" data-effort="High" data-brand="gemini">
                       <span class="ag-dd-opt-left">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/google-gemini/default.svg" alt="" />
                         <span>Gemini 4 Carbon</span>
                       </span>
                       <span class="eff">High</span>
                     </button>
                     <button type="button" class="ag-dd-opt" data-model="Claude Opus 5.5" data-effort="High" data-brand="claude">
                       <span class="ag-dd-opt-left">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/></svg>
+                        <img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/claude/default.svg" alt="" />
                         <span>Claude Opus 5.5</span>
                       </span>
                       <span class="eff">High</span>
@@ -1119,7 +1162,7 @@
       <div class="feat-matrix">
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <svg class="ic-tray" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <h3>Dark Tray App &amp; Auto-Updates</h3>
           </div>
           <p>Runs quietly in your Windows tray. Toggle RPC or project visibility, join the Discord leaderboard, and stay updated automatically.</p>
@@ -1127,7 +1170,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <svg class="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline class="clock-hand" points="12 6 12 12 16 14"/></svg>
             <h3>Cumulative Session Time</h3>
           </div>
           <p>Reads your local conversation transcripts to show lifetime hours across every chat alongside your live elapsed timer.</p>
@@ -1135,7 +1178,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+            <svg class="ic-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path class="bar bar-1" d="M6 20v-4"/><path class="bar bar-2" d="M12 20V10"/><path class="bar bar-3" d="M18 20V4"/></svg>
             <h3>Weekly Token Totals</h3>
           </div>
           <p>Sums input, output, and cache tokens over the last 7 days from local logs and rotates them onto your Discord card.</p>
@@ -1143,7 +1186,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <svg class="ic-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
             <h3>2-Second Model &amp; Swarm Sync</h3>
           </div>
           <p>Watches local transcripts directly so model switches (Gemini 4 Hydrogen, Neon, Claude Opus 5.5) and <code>/swarm</code> runs appear almost instantly.</p>
@@ -1151,7 +1194,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <svg class="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
             <h3>Project Privacy Toggle</h3>
           </div>
           <p>Show or hide your current workspace name anytime from the tray menu or with <code>antigrav-rpc config --no-show-project</code>.</p>
@@ -1159,7 +1202,7 @@
 
         <div class="feat-cell">
           <div class="feat-head">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <svg class="ic-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
             <h3>Non-Blocking Hooks &amp; Skill</h3>
           </div>
           <p>Uses non-blocking lifecycle hooks plus direct filesystem scanning so agent tools are never delayed even if Discord is closed.</p>
@@ -1437,8 +1480,8 @@
       let stepTimer = null;
 
       const ddIcon = document.getElementById('ag-dd-icon');
-      const GEMINI_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>';
-      const CLAUDE_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/></svg>';
+      const GEMINI_ICON_SVG = '<img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/google-gemini/default.svg" alt="" />';
+      const CLAUDE_ICON_SVG = '<img width="16" height="16" src="https://cdn.jsdelivr.net/gh/glincker/thesvg@main/public/icons/claude/default.svg" alt="" />';
 
       function setCustomModel(model, effort) {
         currentModelName = model;
