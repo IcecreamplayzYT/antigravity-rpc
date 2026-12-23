@@ -18743,7 +18743,7 @@ var require_client = __commonJS({
     "use strict";
     var assert = require("node:assert");
     var net = require("node:net");
-    var http = require("node:http");
+    var http2 = require("node:http");
     var util = require_util();
     var { channels } = require_diagnostics();
     var Request = require_request();
@@ -18932,7 +18932,7 @@ var require_client = __commonJS({
         this[kUrl] = util.parseOrigin(url);
         this[kConnector] = connect2;
         this[kPipelining] = pipelining != null ? pipelining : 1;
-        this[kMaxHeadersSize] = maxHeaderSize || http.maxHeaderSize;
+        this[kMaxHeadersSize] = maxHeaderSize || http2.maxHeaderSize;
         this[kKeepAliveDefaultTimeout] = keepAliveTimeout == null ? 4e3 : keepAliveTimeout;
         this[kKeepAliveMaxTimeout] = keepAliveMaxTimeout == null ? 6e5 : keepAliveMaxTimeout;
         this[kKeepAliveTimeoutThreshold] = keepAliveTimeoutThreshold == null ? 2e3 : keepAliveTimeoutThreshold;
@@ -32519,7 +32519,7 @@ var require_dist5 = __commonJS({
       return defaultStrategy;
     }
     __name(getDefaultStrategy, "getDefaultStrategy");
-    var import_node_http = require("http");
+    var import_node_http2 = require("http");
     var import_node_url4 = require("url");
     var import_node_util = require("util");
     var import_undici = require_undici();
@@ -32545,7 +32545,7 @@ var require_dist5 = __commonJS({
         },
         headers: new import_undici.Headers(res.headers),
         status: res.statusCode,
-        statusText: import_node_http.STATUS_CODES[res.statusCode],
+        statusText: import_node_http2.STATUS_CODES[res.statusCode],
         ok: res.statusCode >= 200 && res.statusCode < 300
       };
     }
@@ -34587,6 +34587,7 @@ var DEFAULT_CONFIG = {
   idleTimeoutMinutes: 10,
   clearTimeoutMinutes: 30,
   autoStartDaemon: true,
+  autoUpdate: true,
   showProject: true,
   assetBaseUrl: DEFAULT_ASSET_BASE_URL,
   buttonLabel: "Install antigrav-rpc",
@@ -35165,6 +35166,329 @@ async function handleHookCommand(client, event) {
 var import_node_fs5 = __toESM(require("node:fs"), 1);
 var import_node_path5 = __toESM(require("node:path"), 1);
 var import_discord_rpc = __toESM(require_dist6(), 1);
+
+// src/leaderboard.ts
+var import_node_http = __toESM(require("node:http"), 1);
+var import_node_child_process2 = require("node:child_process");
+var OAUTH_PORT = 48291;
+var OAUTH_REDIRECT_URI = `http://127.0.0.1:${OAUTH_PORT}/callback`;
+var LEADERBOARD_API_URL = "https://epophbfakokezttltugg.supabase.co/functions/v1/leaderboard-sync";
+function openBrowserUrl(url) {
+  try {
+    if (process.platform === "win32") {
+      (0, import_node_child_process2.spawn)("cmd.exe", ["/c", "start", "", url], {
+        detached: true,
+        stdio: "ignore",
+        windowsHide: true
+      }).unref();
+    } else if (process.platform === "darwin") {
+      (0, import_node_child_process2.spawn)("open", [url], { detached: true, stdio: "ignore" }).unref();
+    } else {
+      (0, import_node_child_process2.spawn)("xdg-open", [url], { detached: true, stdio: "ignore" }).unref();
+    }
+  } catch {
+  }
+}
+var CALLBACK_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>antigrav-rpc | Discord Login</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: #161b22;
+    border: 1px solid #30363d;
+    border-radius: 12px;
+    padding: 28px;
+    text-align: center;
+  }
+  .logo {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 16px;
+    border-radius: 10px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 800;
+    font-size: 20px;
+    color: #38bdf8;
+  }
+  h1 { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+  p { font-size: 14px; color: #8b949e; line-height: 1.5; }
+  .user {
+    margin-top: 18px;
+    padding: 12px;
+    background: #0d1117;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    display: none;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+  }
+  .user img { width: 40px; height: 40px; border-radius: 50%; }
+  .user .name { font-weight: 600; font-size: 14px; color: #e6edf3; }
+  .user .handle { font-size: 12px; color: #8b949e; }
+  .ok { color: #34d399; }
+  .err { color: #f87171; }
+  .btn {
+    display: inline-block;
+    margin-top: 18px;
+    padding: 9px 16px;
+    background: #38bdf8;
+    color: #0d1117;
+    font-weight: 700;
+    font-size: 13px;
+    border-radius: 8px;
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">&gt;_</div>
+    <h1 id="title">Connecting your Discord account...</h1>
+    <p id="msg">Finishing leaderboard registration on localhost.</p>
+    <div class="user" id="userBox">
+      <img id="avatar" alt="" />
+      <div>
+        <div class="name" id="displayName"></div>
+        <div class="handle" id="handle"></div>
+      </div>
+    </div>
+    <a id="dashLink" class="btn" href="https://icecreamplayzyt.github.io/antigravity-rpc/#leaderboard" style="display:none">View Leaderboard</a>
+  </div>
+<script>
+(async () => {
+  const title = document.getElementById('title');
+  const msg = document.getElementById('msg');
+  const userBox = document.getElementById('userBox');
+  const dashLink = document.getElementById('dashLink');
+  const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const query = new URLSearchParams(window.location.search);
+  const accessToken = hash.get('access_token');
+  const err = hash.get('error') || query.get('error');
+
+  if (err) {
+    title.textContent = 'Login cancelled';
+    title.className = 'err';
+    msg.textContent = 'Discord returned: ' + err + '. You can close this tab.';
+    fetch('/cancel', { method: 'POST' }).catch(() => {});
+    return;
+  }
+
+  if (!accessToken) {
+    title.textContent = 'No access token received';
+    title.className = 'err';
+    msg.textContent = 'Try running antigrav-rpc login again.';
+    return;
+  }
+
+  try {
+    const res = await fetch('/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      throw new Error(data.error || 'Registration failed');
+    }
+    title.textContent = 'Joined the Leaderboard!';
+    title.className = 'ok';
+    msg.textContent = 'Your weekly tokens and session time will sync automatically. You can close this tab.';
+    document.getElementById('avatar').src = data.user.avatarUrl;
+    document.getElementById('displayName').textContent = data.user.displayName;
+    document.getElementById('handle').textContent = '@' + data.user.username;
+    userBox.style.display = 'flex';
+    dashLink.style.display = 'inline-block';
+  } catch (e) {
+    title.textContent = 'Could not register';
+    title.className = 'err';
+    msg.textContent = e.message || 'Unknown error';
+  }
+})();
+</script>
+</body>
+</html>`;
+async function loginToLeaderboard(opts) {
+  const config = loadConfig();
+  const openBrowser = opts?.openBrowser !== false;
+  const timeoutMs = opts?.timeoutMs ?? 18e4;
+  const authorizeUrl = `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(config.clientId)}&response_type=token&redirect_uri=${encodeURIComponent(OAUTH_REDIRECT_URI)}&scope=identify`;
+  return new Promise((resolve) => {
+    let settled = false;
+    let timer = null;
+    const finish = (result) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      setTimeout(() => {
+        try {
+          server.close();
+        } catch {
+        }
+      }, 300);
+      resolve(result);
+    };
+    const server = import_node_http.default.createServer(async (req, res) => {
+      const reqUrl = new URL(req.url || "/", `http://127.0.0.1:${OAUTH_PORT}`);
+      if (req.method === "GET" && reqUrl.pathname === "/callback") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+        res.end(CALLBACK_HTML);
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/cancel") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ ok: true }));
+        finish({ ok: false, error: "Discord login was cancelled." });
+        return;
+      }
+      if (req.method === "POST" && reqUrl.pathname === "/token") {
+        let rawBody = "";
+        req.on("data", (chunk) => {
+          rawBody += String(chunk);
+          if (rawBody.length > 16384) req.destroy();
+        });
+        req.on("end", async () => {
+          try {
+            const parsed = JSON.parse(rawBody || "{}");
+            if (!parsed.accessToken) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: "Missing accessToken" }));
+              return;
+            }
+            const scanned = scanAntigravityHistory();
+            const state = loadState();
+            const registerRes = await fetch(LEADERBOARD_API_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                action: "register",
+                discordAccessToken: parsed.accessToken,
+                weeklyTokens: scanned.weeklyTokens,
+                totalSeconds: scanned.totalActiveSeconds,
+                currentModel: scanned.latestModel || state.model,
+                currentState: state.state
+              })
+            });
+            const data = await registerRes.json();
+            if (!registerRes.ok || !data.ok || !data.syncToken || !data.user) {
+              const errMsg = data.error || `HTTP ${registerRes.status}`;
+              res.writeHead(502, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: errMsg }));
+              finish({ ok: false, error: errMsg });
+              return;
+            }
+            const profile = {
+              discordId: data.user.discordId,
+              username: data.user.username,
+              displayName: data.user.displayName,
+              avatarUrl: data.user.avatarUrl,
+              syncToken: data.syncToken,
+              joinedAt: Date.now()
+            };
+            saveConfig({ leaderboard: profile });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: true, user: data.user }));
+            finish({ ok: true, profile });
+          } catch (err) {
+            const errMsg = err instanceof Error ? err.message : String(err);
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: errMsg }));
+            finish({ ok: false, error: errMsg });
+          }
+        });
+        return;
+      }
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("Not found");
+    });
+    server.on("error", (err) => {
+      finish({
+        ok: false,
+        error: `Could not start temporary localhost server on port ${OAUTH_PORT}: ${err.message}`
+      });
+    });
+    server.listen(OAUTH_PORT, "127.0.0.1", () => {
+      timer = setTimeout(() => {
+        finish({ ok: false, error: "Timed out waiting for Discord login (3 minutes)." });
+      }, timeoutMs);
+      console.log(`Temporary Discord login server listening at ${OAUTH_REDIRECT_URI}`);
+      console.log(`Opening Discord login in your browser...`);
+      console.log(`If it did not open, visit:
+  ${authorizeUrl}
+`);
+      if (openBrowser) {
+        openBrowserUrl(authorizeUrl);
+      }
+    });
+  });
+}
+async function syncLeaderboardStats(weeklyTokens, totalSeconds, state) {
+  const config = loadConfig();
+  const profile = config.leaderboard;
+  if (!profile?.discordId || !profile?.syncToken) return false;
+  try {
+    const res = await fetch(LEADERBOARD_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "sync",
+        discordId: profile.discordId,
+        syncToken: profile.syncToken,
+        weeklyTokens,
+        totalSeconds,
+        currentModel: state.model,
+        currentState: state.state
+      })
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+async function logoutFromLeaderboard() {
+  const config = loadConfig();
+  const profile = config.leaderboard;
+  if (!profile?.discordId) {
+    return { ok: true, message: "Not currently registered on the leaderboard." };
+  }
+  try {
+    await fetch(LEADERBOARD_API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "leave",
+        discordId: profile.discordId,
+        syncToken: profile.syncToken
+      })
+    });
+  } catch {
+  }
+  saveConfig({ leaderboard: void 0 });
+  return { ok: true, message: `Removed @${profile.username} from the leaderboard.` };
+}
+
+// src/daemon.ts
 function log(message) {
   const line = `[${(/* @__PURE__ */ new Date()).toISOString()}] ${message}
 `;
@@ -35197,6 +35521,7 @@ async function runDaemon() {
   let shuttingDown = false;
   let retryDelayMs = 2e3;
   let lastPayloadJson = "";
+  let lastLeaderboardSyncAt = 0;
   const cleanup = async () => {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -35249,6 +35574,10 @@ async function runDaemon() {
       scanned.totalActiveSeconds,
       scanned.weeklyTokens
     );
+    if (now - lastLeaderboardSyncAt >= 12e4) {
+      lastLeaderboardSyncAt = now;
+      void syncLeaderboardStats(scanned.weeklyTokens, scanned.totalActiveSeconds, state);
+    }
     const payloadJson = JSON.stringify(activity);
     if (payloadJson === lastPayloadJson) return;
     lastPayloadJson = payloadJson;
@@ -35412,9 +35741,76 @@ function installSkillFiles(sourceSkillDir = REPO_SKILL_DIR, targets = [ANTIGRAVI
   return installed;
 }
 
+// src/updater.ts
+var import_node_child_process3 = require("node:child_process");
+var CURRENT_VERSION = "1.5.0";
+var GITHUB_REPO = "IcecreamplayzYT/antigravity-rpc";
+var GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
+function normalizeVersion(v) {
+  return v.trim().replace(/^v/i, "");
+}
+function compareSemver(a, b) {
+  const pa = normalizeVersion(a).split(".").map((n) => parseInt(n, 10) || 0);
+  const pb = normalizeVersion(b).split(".").map((n) => parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length, 3);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+async function checkForUpdate(currentVersion = CURRENT_VERSION) {
+  const res = await fetch(GITHUB_LATEST_RELEASE_API, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      "User-Agent": `antigrav-rpc/${currentVersion}`
+    }
+  });
+  if (!res.ok) {
+    throw new Error(`GitHub release check failed (HTTP ${res.status})`);
+  }
+  const release = await res.json();
+  const latestVersion = normalizeVersion(release.tag_name || currentVersion);
+  const assets = release.assets || [];
+  const exeAsset = assets.find((a) => a.name?.toLowerCase().endsWith(".exe"));
+  const tgzAsset = assets.find((a) => a.name?.toLowerCase().endsWith(".tgz"));
+  return {
+    hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+    currentVersion: normalizeVersion(currentVersion),
+    latestVersion,
+    releaseUrl: release.html_url || `https://github.com/${GITHUB_REPO}/releases`,
+    exeUrl: exeAsset?.browser_download_url,
+    tgzUrl: tgzAsset?.browser_download_url
+  };
+}
+async function runCliUpgrade(checkOnly = false) {
+  const info = await checkForUpdate();
+  if (checkOnly || !info.hasUpdate) {
+    return info;
+  }
+  const npmCmd = process.platform === "win32" ? "npm.cmd" : "npm";
+  const target = info.tgzUrl || "antigrav-rpc@latest";
+  try {
+    (0, import_node_child_process3.execFileSync)(npmCmd, ["install", "-g", "antigrav-rpc@latest"], {
+      stdio: "inherit"
+    });
+  } catch {
+    if (info.tgzUrl) {
+      (0, import_node_child_process3.execFileSync)(npmCmd, ["install", "-g", target], {
+        stdio: "inherit"
+      });
+    } else {
+      throw new Error("Auto-update via npm failed. Download manually from " + info.releaseUrl);
+    }
+  }
+  return info;
+}
+
 // src/cli.ts
 var program2 = new Command();
-program2.name("antigravity-rpc").description("One-command Discord Rich Presence for Antigravity and Gemini CLI").version("1.2.0");
+program2.name("antigrav-rpc").description("One-command Discord Rich Presence for Antigravity and Gemini CLI").version(CURRENT_VERSION);
 program2.command("setup", { isDefault: true }).description("One-click setup: save defaults, install hooks & skill, and start the background RPC").option("--client-id <id>", "Discord Application Client ID").option("--asset-base-url <url>", "HTTPS base URL for animated GIFs").option("--weekly-limit <tokens>", "Optional weekly token limit to show percentage").option("--show-project", "Show current project name on Discord card").option("--no-show-project", "Hide current project name on Discord card").option("--no-hooks", "Skip installing hooks").option("--no-skill", "Skip installing the Agent Skill").option("--no-start", "Skip starting the background daemon").action(
   (opts) => {
     const current = loadConfig();
@@ -35515,6 +35911,9 @@ program2.command("status").description("Show daemon status, live scanned history
   console.log(`  Sprites URL:  ${import_picocolors.default.cyan(config.assetBaseUrl)}`);
   console.log(`  Total Time:   ${Math.round(scanned.totalActiveSeconds / 60)}m across all chats`);
   console.log(`  Weekly Usage: ${scanned.weeklyTokens.toLocaleString()} tokens (7d)`);
+  console.log(
+    `  Leaderboard:  ${config.leaderboard ? import_picocolors.default.green(`@${config.leaderboard.username}`) : import_picocolors.default.yellow("not joined (run `antigrav-rpc login`)")}`
+  );
   console.log(`  State File:   ${STATE_FILE}`);
   console.log(`  Daemon Log:   ${DAEMON_LOG_FILE}`);
   console.log("");
@@ -35541,6 +35940,44 @@ program2.command("update").description("Update the current Discord Rich Presence
 program2.command("hook").description("Internal lifecycle hook handler for Gemini CLI & Antigravity").requiredOption("--client <client>", "Client: gemini-cli or antigravity").requiredOption("--event <event>", "Lifecycle event name").action(async (opts) => {
   const client = opts.client === "gemini-cli" ? "gemini-cli" : "antigravity";
   await handleHookCommand(client, opts.event);
+});
+program2.command("login").alias("register").description("Spin up a temporary localhost server to sign in with Discord and join the leaderboard").option("--no-open", "Do not automatically open the browser").action(async (opts) => {
+  const res = await loginToLeaderboard({ openBrowser: opts.open });
+  if (res.ok && res.profile) {
+    console.log(
+      import_picocolors.default.green(`\u2714 Connected as @${res.profile.username} (${res.profile.displayName}) on the leaderboard!`)
+    );
+    console.log(
+      import_picocolors.default.cyan("  View live leaderboard: https://icecreamplayzyt.github.io/antigravity-rpc/#leaderboard")
+    );
+  } else {
+    console.error(import_picocolors.default.red(`\u2716 Discord login failed: ${res.error || "Unknown error"}`));
+    process.exit(1);
+  }
+});
+program2.command("logout").description("Leave the leaderboard and remove stored Discord sync credentials").action(async () => {
+  const res = await logoutFromLeaderboard();
+  console.log(import_picocolors.default.green(`\u2714 ${res.message}`));
+});
+program2.command("upgrade").alias("check-update").description("Check GitHub Releases for a newer version and auto-update antigrav-rpc").option("--check", "Only check for updates without installing").action(async (opts) => {
+  try {
+    const info = await runCliUpgrade(Boolean(opts.check));
+    if (!info.hasUpdate) {
+      console.log(import_picocolors.default.green(`\u2714 antigrav-rpc is up to date (v${info.currentVersion}).`));
+    } else if (opts.check) {
+      console.log(
+        import_picocolors.default.yellow(`Update available: v${info.currentVersion} -> v${info.latestVersion}`)
+      );
+      console.log(`Run ${import_picocolors.default.cyan("antigrav-rpc upgrade")} or visit ${info.releaseUrl}`);
+    } else {
+      console.log(import_picocolors.default.green(`\u2714 Updated antigrav-rpc to v${info.latestVersion}!`));
+    }
+  } catch (err) {
+    console.error(
+      import_picocolors.default.red(`\u2716 Update check failed: ${err instanceof Error ? err.message : String(err)}`)
+    );
+    process.exit(1);
+  }
 });
 program2.command("daemon", { hidden: true }).description("Run the foreground Discord RPC daemon").action(async () => {
   await runDaemon();

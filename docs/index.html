@@ -471,6 +471,83 @@
     .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 1.85rem; font-weight: 700; }
     .stat-lbl { font-size: 0.82rem; color: var(--muted); margin-top: 0.2rem; }
 
+    /* Leaderboard */
+    .lb-shell {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .lb-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .lb-join-cmd {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 0.35rem 0.5rem 0.35rem 0.75rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.8rem;
+    }
+    .lb-join-cmd button {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .lb-join-cmd button:hover { border-color: var(--cyan); color: var(--cyan); }
+    .lb-list { display: flex; flex-direction: column; }
+    .lb-row {
+      display: grid;
+      grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 0.9fr) 110px 90px;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.85rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+    }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-row.lb-hdr {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      padding-top: 0.65rem;
+      padding-bottom: 0.65rem;
+    }
+    .lb-rank { font-family: 'JetBrains Mono', monospace; font-weight: 700; color: var(--muted); }
+    .lb-rank.top1 { color: var(--cyan); }
+    .lb-rank.top2 { color: var(--violet); }
+    .lb-rank.top3 { color: var(--green); }
+    .lb-user { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+    .lb-avatar { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--border); flex-shrink: 0; object-fit: cover; }
+    .lb-names { min-width: 0; }
+    .lb-display { font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 0.4rem; }
+    .lb-handle { font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; color: var(--muted); }
+    .lb-live { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; flex-shrink: 0; }
+    .lb-model { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-num { font-family: 'JetBrains Mono', monospace; font-weight: 600; text-align: right; }
+    .lb-empty { padding: 2rem 1.25rem; text-align: center; color: var(--muted); font-size: 0.9rem; }
+    @media (max-width: 680px) {
+      .lb-row { grid-template-columns: 34px minmax(0, 1fr) 88px; }
+      .lb-model, .lb-hours-col { display: none; }
+    }
+
     /* Closing CTA */
     .closing {
       background: var(--surface);
@@ -504,12 +581,12 @@
       <a class="sn-brand" href="./">
         <img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/logo.svg" alt="" />
         <span>antigrav-rpc</span>
-        <span class="sn-ver">v1.4.0</span>
+        <span class="sn-ver">v1.5.0</span>
       </a>
       <div class="sn-links">
         <a href="#states">states</a>
         <a href="#features">features</a>
-        <a href="#how">how it works</a>
+        <a href="#leaderboard">leaderboard</a>
         <a href="#dashboard">stats</a>
         <a href="https://github.com/IcecreamplayzYT/antigravity-rpc">github</a>
       </div>
@@ -684,8 +761,8 @@
           <div class="feat-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
           </div>
-          <h3>dark tray app</h3>
-          <p>Runs quietly in your Windows tray. Turn RPC off or on, toggle project visibility, or restart with one click.</p>
+          <h3>dark tray app + auto-updates</h3>
+          <p>Runs quietly in your Windows tray. Turn RPC off or on, toggle project visibility, join the Discord leaderboard, and auto-update in the background.</p>
         </div>
 
         <div class="feat-card">
@@ -750,6 +827,25 @@
           <div class="how-num">03 / daemon</div>
           <h3>daemon.ts</h3>
           <p>Watches <code>state.json</code>, rotates Subtitle 1 every 15 seconds, and pushes live Rich Presence frames to Discord's local IPC socket.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="leaderboard">
+      <span class="kicker">weekly leaderboard</span>
+      <h2>top builders this week.</h2>
+      <p class="sec-lead">Sign in with Discord via a temporary localhost server to opt in. Your weekly tokens and session time sync automatically.</p>
+      <div class="lb-shell">
+        <div class="lb-top">
+          <span style="font-size:0.84rem;color:var(--muted);">Join from the Windows tray menu or terminal:</span>
+          <div class="lb-join-cmd">
+            <span style="color:var(--cyan);">$</span>
+            <span id="cmd-login">antigrav-rpc login</span>
+            <button type="button" onclick="copyText('cmd-login', this)">copy</button>
+          </div>
+        </div>
+        <div class="lb-list" id="lb-list">
+          <div class="lb-empty">Loading leaderboard...</div>
         </div>
       </div>
     </section>
@@ -943,6 +1039,71 @@
       }
     }
     loadStats();
+
+    function formatCompactTokens(n) {
+      const num = Number(n) || 0;
+      if (num >= 1e9) return (num / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
+      if (num >= 1e6) return (num / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+      if (num >= 1e3) return Math.round(num / 1e3) + 'K';
+      return String(num);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadLeaderboard() {
+      const container = document.getElementById('lb-list');
+      try {
+        const res = await fetch(
+          `${SUPABASE_URL}/rest/v1/antigrav_leaderboard?select=discord_id,username,display_name,avatar_url,weekly_tokens,total_seconds,current_model,updated_at&order=weekly_tokens.desc,total_seconds.desc&limit=25`,
+          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
+        );
+        if (!res.ok) throw new Error(res.statusText);
+        const rows = await res.json();
+        if (!rows || rows.length === 0) {
+          container.innerHTML = '<div class="lb-empty">No one on the leaderboard yet. Run <code>antigrav-rpc login</code> or click Join Leaderboard in the tray app to claim #1.</div>';
+          return;
+        }
+        const now = Date.now();
+        const header = `
+          <div class="lb-row lb-hdr">
+            <div>#</div>
+            <div>user</div>
+            <div class="lb-model">model</div>
+            <div style="text-align:right">weekly</div>
+            <div class="lb-hours-col" style="text-align:right">hours</div>
+          </div>`;
+        const items = rows.map((r, i) => {
+          const rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
+          const updatedMs = r.updated_at ? Date.parse(r.updated_at) : 0;
+          const isLive = updatedMs > 0 && (now - updatedMs) < 10 * 60 * 1000;
+          const hours = Math.round((Number(r.total_seconds) || 0) / 3600);
+          return `
+            <div class="lb-row">
+              <div class="lb-rank ${rankClass}">#${i + 1}</div>
+              <div class="lb-user">
+                <img class="lb-avatar" src="${escapeHtml(r.avatar_url)}" alt="" loading="lazy" />
+                <div class="lb-names">
+                  <div class="lb-display">${escapeHtml(r.display_name)}${isLive ? '<span class="lb-live" title="Active recently"></span>' : ''}</div>
+                  <div class="lb-handle">@${escapeHtml(r.username)}</div>
+                </div>
+              </div>
+              <div class="lb-model">${escapeHtml(r.current_model || 'Gemini')}</div>
+              <div class="lb-num">${formatCompactTokens(r.weekly_tokens)}</div>
+              <div class="lb-num lb-hours-col">${hours.toLocaleString()}h</div>
+            </div>`;
+        }).join('');
+        container.innerHTML = header + items;
+      } catch {
+        container.innerHTML = '<div class="lb-empty">Could not load leaderboard right now.</div>';
+      }
+    }
+    loadLeaderboard();
   </script>
 </body>
 </html>

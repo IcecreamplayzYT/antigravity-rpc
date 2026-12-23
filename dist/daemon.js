@@ -4,6 +4,7 @@ import { Client } from '@xhayper/discord-rpc';
 import { DAEMON_LOG_FILE, DAEMON_PID_FILE, STATE_DIR, STATE_FILE } from './paths.js';
 import { buildDiscordActivity, loadConfig, loadState, saveStats, updateState } from './state.js';
 import { scanAntigravityHistory } from './scanner.js';
+import { syncLeaderboardStats } from './leaderboard.js';
 function log(message) {
     const line = `[${new Date().toISOString()}] ${message}\n`;
     try {
@@ -40,6 +41,7 @@ export async function runDaemon() {
     let shuttingDown = false;
     let retryDelayMs = 2000;
     let lastPayloadJson = '';
+    let lastLeaderboardSyncAt = 0;
     const cleanup = async () => {
         if (shuttingDown)
             return;
@@ -95,6 +97,10 @@ export async function runDaemon() {
         }
         const cycleSlot = Math.floor(now / 15_000);
         const activity = buildDiscordActivity(state, currentConfig, now, cycleSlot, scanned.totalActiveSeconds, scanned.weeklyTokens);
+        if (now - lastLeaderboardSyncAt >= 120_000) {
+            lastLeaderboardSyncAt = now;
+            void syncLeaderboardStats(scanned.weeklyTokens, scanned.totalActiveSeconds, state);
+        }
         const payloadJson = JSON.stringify(activity);
         if (payloadJson === lastPayloadJson)
             return;

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
@@ -125,6 +126,9 @@ namespace AntigravityRPC
 
     internal sealed class TrayAppContext : ApplicationContext
     {
+        private const string CurrentVersion = "1.5.0";
+        private const string ReleasesApiUrl = "https://api.github.com/repos/IcecreamplayzYT/antigravity-rpc/releases/latest";
+
         private readonly string _homeDir;
         private readonly string _bundlePath;
         private readonly string _configPath;
@@ -133,13 +137,17 @@ namespace AntigravityRPC
         private readonly ToolStripMenuItem _statusItem;
         private readonly ToolStripMenuItem _toggleItem;
         private readonly ToolStripMenuItem _showProjectItem;
+        private readonly ToolStripMenuItem _leaderboardItem;
+        private readonly ToolStripMenuItem _updateItem;
         private readonly System.Windows.Forms.Timer _watchTimer;
+        private readonly System.Windows.Forms.Timer _updateTimer;
 
         [DllImport("dwmapi.dll", PreserveSig = true)]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         private Process _daemonProc;
         private bool _paused;
+        private bool _checkingUpdate;
 
         public TrayAppContext(string homeDir, string bundlePath)
         {
@@ -164,7 +172,11 @@ namespace AntigravityRPC
             _showProjectItem = MakeItem("Show Current Project", uiFont, OnToggleShowProject);
             _showProjectItem.Checked = ReadShowProjectSetting();
 
+            _leaderboardItem = MakeItem("Join Leaderboard (Discord)", uiFont, OnLeaderboardClick);
+            RefreshLeaderboardMenuText();
+
             ToolStripMenuItem dashboardItem = MakeItem("Open Web Dashboard", uiFont, OnOpenDashboard);
+            _updateItem = MakeItem("Check for Updates (v" + CurrentVersion + ")", uiFont, OnManualUpdateCheck);
             ToolStripMenuItem restartItem = MakeItem("Restart RPC", uiFont, OnRestart);
             ToolStripMenuItem quitItem = MakeItem("Exit", uiFont, OnQuit);
             quitItem.ForeColor = Color.FromArgb(248, 113, 113);
@@ -194,7 +206,9 @@ namespace AntigravityRPC
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(_toggleItem);
             _menu.Items.Add(_showProjectItem);
+            _menu.Items.Add(_leaderboardItem);
             _menu.Items.Add(dashboardItem);
+            _menu.Items.Add(_updateItem);
             _menu.Items.Add(restartItem);
             _menu.Items.Add(new ToolStripSeparator());
             _menu.Items.Add(quitItem);
@@ -211,6 +225,15 @@ namespace AntigravityRPC
             _watchTimer = new System.Windows.Forms.Timer { Interval = 5000 };
             _watchTimer.Tick += delegate { SyncDaemonState(); };
             _watchTimer.Start();
+
+            // Auto-update check: first run 15s after launch, then every 6 hours
+            _updateTimer = new System.Windows.Forms.Timer { Interval = 15000 };
+            _updateTimer.Tick += delegate
+            {
+                _updateTimer.Interval = 6 * 60 * 60 * 1000;
+                CheckAndApplyUpdateAsync(false);
+            };
+            _updateTimer.Start();
 
             SyncDaemonState();
         }
@@ -315,10 +338,197 @@ namespace AntigravityRPC
         private void OnQuit(object sender, EventArgs e)
         {
             _watchTimer.Stop();
+            _updateTimer.Stop();
             StopDaemon();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
             ExitThread();
+        }
+
+        private string ReadLeaderboardUsername()
+        {
+            try
+            {
+                if (!File.Exists(_configPath)) return null;
+                string raw = File.ReadAllText(_configPath);
+                int idx = raw.IndexOf("\"leaderboard\"", StringComparison.OrdinalIgnoreCase);
+                if (idx < 0) return null;
+                Match m = Regex.Match(raw.Substring(idx), "\"username\"\\s*:\\s*\"([^\"]+)\"");
+                if (m.Success) return m.Groups[1].Value;
+            }
+            catch { }
+            return null;
+        }
+
+        private void RefreshLeaderboardMenuText()
+        {
+            string user = ReadLeaderboardUsername();
+            if (!string.IsNullOrEmpty(user))
+            {
+                _leaderboardItem.Text = "Leave Leaderboard (@" + user + ")";
+            }
+            else
+            {
+                _leaderboardItem.Text = "Join Leaderboard (Discord)";
+            }
+        }
+
+        private void OnLeaderboardClick(object sender, EventArgs e)
+        {
+            string user = ReadLeaderboardUsername();
+            if (!string.IsNullOrEmpty(user))
+            {
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Program.RunNodeSilent(_bundlePath, "logout");
+                    try { _menu.BeginInvoke((Action)RefreshLeaderboardMenuText); } catch { }
+                });
+                return;
+            }
+
+            _leaderboardItem.Text = "Waiting for Discord login...";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                Program.RunNodeWait(_bundlePath, "login", 190000);
+                try { _menu.BeginInvoke((Action)RefreshLeaderboardMenuText); } catch { }
+            });
+        }
+
+        private void OnManualUpdateCheck(object sender, EventArgs e)
+        {
+            CheckAndApplyUpdateAsync(true);
+        }
+
+        private void CheckAndApplyUpdateAsync(bool userInitiated)
+        {
+            if (_checkingUpdate) return;
+            _checkingUpdate = true;
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072; // TLS 1.2
+                    using (WebClient wc = new WebClient())
+                    {
+                        wc.Headers.Add("User-Agent", "antigrav-rpc/" + CurrentVersion);
+                        wc.Headers.Add("Accept", "application/vnd.github+json");
+                        string json = wc.DownloadString(ReleasesApiUrl);
+
+                        Match tagMatch = Regex.Match(json, "\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+                        if (!tagMatch.Success) return;
+                        string latest = tagMatch.Groups[1].Value.TrimStart('v', 'V');
+
+                        if (!IsNewerVersion(latest, CurrentVersion))
+                        {
+                            if (userInitiated)
+                            {
+                                _trayIcon.ShowBalloonTip(
+                                    2500,
+                                    "Antigravity RPC",
+                                    "You are up to date (v" + CurrentVersion + ").",
+                                    ToolTipIcon.Info
+                                );
+                            }
+                            return;
+                        }
+
+                        Match exeMatch = Regex.Match(
+                            json,
+                            "\"browser_download_url\"\\s*:\\s*\"([^\"]*AntigravityRPC\\.exe)\"",
+                            RegexOptions.IgnoreCase
+                        );
+                        if (!exeMatch.Success) return;
+                        string downloadUrl = exeMatch.Groups[1].Value;
+
+                        _trayIcon.ShowBalloonTip(
+                            3000,
+                            "Antigravity RPC",
+                            "Auto-updating to v" + latest + "...",
+                            ToolTipIcon.Info
+                        );
+
+                        string tempExe = Path.Combine(Path.GetTempPath(), "AntigravityRPC-update.exe");
+                        wc.DownloadFile(downloadUrl, tempExe);
+
+                        string currentExe = Assembly.GetExecutingAssembly().Location;
+                        string installedExe = Path.Combine(_homeDir, ".gemini-rpc", "AntigravityRPC.exe");
+                        string cmdPath = Path.Combine(Path.GetTempPath(), "antigrav-rpc-updater.cmd");
+
+                        string script =
+                            "@echo off\r\n" +
+                            "ping 127.0.0.1 -n 3 > nul\r\n" +
+                            "copy /Y \"" + tempExe + "\" \"" + currentExe + "\" > nul 2>&1\r\n" +
+                            "if /I not \"" + currentExe + "\"==\"" + installedExe + "\" copy /Y \"" + tempExe + "\" \"" + installedExe + "\" > nul 2>&1\r\n" +
+                            "del /F /Q \"" + tempExe + "\" > nul 2>&1\r\n" +
+                            "start \"\" \"" + currentExe + "\"\r\n" +
+                            "del /F /Q \"%~f0\" > nul 2>&1\r\n";
+
+                        File.WriteAllText(cmdPath, script);
+
+                        try
+                        {
+                            _menu.BeginInvoke((Action)delegate
+                            {
+                                _watchTimer.Stop();
+                                _updateTimer.Stop();
+                                StopDaemon();
+                                _trayIcon.Visible = false;
+                                _trayIcon.Dispose();
+                                Process.Start(new ProcessStartInfo
+                                {
+                                    FileName = "cmd.exe",
+                                    Arguments = "/c \"" + cmdPath + "\"",
+                                    CreateNoWindow = true,
+                                    UseShellExecute = false,
+                                    WindowStyle = ProcessWindowStyle.Hidden
+                                });
+                                ExitThread();
+                            });
+                        }
+                        catch { }
+                    }
+                }
+                catch
+                {
+                    if (userInitiated)
+                    {
+                        try
+                        {
+                            _trayIcon.ShowBalloonTip(
+                                2500,
+                                "Antigravity RPC",
+                                "Could not reach GitHub to check for updates.",
+                                ToolTipIcon.Warning
+                            );
+                        }
+                        catch { }
+                    }
+                }
+                finally
+                {
+                    _checkingUpdate = false;
+                }
+            });
+        }
+
+        private static bool IsNewerVersion(string latest, string current)
+        {
+            try
+            {
+                string[] a = latest.Split('.');
+                string[] b = current.Split('.');
+                int len = Math.Max(a.Length, b.Length);
+                for (int i = 0; i < len; i++)
+                {
+                    int va = i < a.Length ? int.Parse(Regex.Match(a[i], "\\d+").Value) : 0;
+                    int vb = i < b.Length ? int.Parse(Regex.Match(b[i], "\\d+").Value) : 0;
+                    if (va > vb) return true;
+                    if (va < vb) return false;
+                }
+            }
+            catch { }
+            return false;
         }
 
         private void SyncDaemonState()
@@ -491,6 +701,11 @@ namespace AntigravityRPC
 
         internal static void RunNodeSilent(string bundlePath, string subcommand)
         {
+            RunNodeWait(bundlePath, subcommand, 8000);
+        }
+
+        internal static void RunNodeWait(string bundlePath, string subcommand, int timeoutMs)
+        {
             if (!File.Exists(bundlePath)) return;
             try
             {
@@ -504,7 +719,7 @@ namespace AntigravityRPC
                 };
                 using (Process p = Process.Start(psi))
                 {
-                    if (p != null) p.WaitForExit(8000);
+                    if (p != null) p.WaitForExit(timeoutMs);
                 }
             }
             catch { }

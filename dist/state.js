@@ -9,6 +9,7 @@ export const DEFAULT_CONFIG = {
     idleTimeoutMinutes: 10,
     clearTimeoutMinutes: 30,
     autoStartDaemon: true,
+    autoUpdate: true,
     showProject: true,
     assetBaseUrl: DEFAULT_ASSET_BASE_URL,
     buttonLabel: 'Install antigrav-rpc',

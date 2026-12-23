@@ -29,13 +29,15 @@ import { ensureDaemonStarted, handleHookCommand, isDaemonRunning } from './hook.
 import { runDaemon } from './daemon.js';
 import { installSkillFiles, mergeAntigravityHooks, mergeGeminiCliHooks } from './setup.js';
 import { scanAntigravityHistory } from './scanner.js';
+import { loginToLeaderboard, logoutFromLeaderboard } from './leaderboard.js';
+import { CURRENT_VERSION, runCliUpgrade } from './updater.js';
 
 const program = new Command();
 
 program
-  .name('antigravity-rpc')
+  .name('antigrav-rpc')
   .description('One-command Discord Rich Presence for Antigravity and Gemini CLI')
-  .version('1.2.0');
+  .version(CURRENT_VERSION);
 
 program
   .command('setup', { isDefault: true })
@@ -186,6 +188,13 @@ program
     console.log(`  Sprites URL:  ${pc.cyan(config.assetBaseUrl)}`);
     console.log(`  Total Time:   ${Math.round(scanned.totalActiveSeconds / 60)}m across all chats`);
     console.log(`  Weekly Usage: ${scanned.weeklyTokens.toLocaleString()} tokens (7d)`);
+    console.log(
+      `  Leaderboard:  ${
+        config.leaderboard
+          ? pc.green(`@${config.leaderboard.username}`)
+          : pc.yellow('not joined (run `antigrav-rpc login`)')
+      }`
+    );
     console.log(`  State File:   ${STATE_FILE}`);
     console.log(`  Daemon Log:   ${DAEMON_LOG_FILE}`);
     console.log('');
@@ -241,6 +250,60 @@ program
   .action(async (opts: { client: string; event: string }) => {
     const client: ClientType = opts.client === 'gemini-cli' ? 'gemini-cli' : 'antigravity';
     await handleHookCommand(client, opts.event);
+  });
+
+program
+  .command('login')
+  .alias('register')
+  .description('Spin up a temporary localhost server to sign in with Discord and join the leaderboard')
+  .option('--no-open', 'Do not automatically open the browser')
+  .action(async (opts: { open: boolean }) => {
+    const res = await loginToLeaderboard({ openBrowser: opts.open });
+    if (res.ok && res.profile) {
+      console.log(
+        pc.green(`✔ Connected as @${res.profile.username} (${res.profile.displayName}) on the leaderboard!`)
+      );
+      console.log(
+        pc.cyan('  View live leaderboard: https://icecreamplayzyt.github.io/antigravity-rpc/#leaderboard')
+      );
+    } else {
+      console.error(pc.red(`✖ Discord login failed: ${res.error || 'Unknown error'}`));
+      process.exit(1);
+    }
+  });
+
+program
+  .command('logout')
+  .description('Leave the leaderboard and remove stored Discord sync credentials')
+  .action(async () => {
+    const res = await logoutFromLeaderboard();
+    console.log(pc.green(`✔ ${res.message}`));
+  });
+
+program
+  .command('upgrade')
+  .alias('check-update')
+  .description('Check GitHub Releases for a newer version and auto-update antigrav-rpc')
+  .option('--check', 'Only check for updates without installing')
+  .action(async (opts: { check?: boolean }) => {
+    try {
+      const info = await runCliUpgrade(Boolean(opts.check));
+      if (!info.hasUpdate) {
+        console.log(pc.green(`✔ antigrav-rpc is up to date (v${info.currentVersion}).`));
+      } else if (opts.check) {
+        console.log(
+          pc.yellow(`Update available: v${info.currentVersion} -> v${info.latestVersion}`)
+        );
+        console.log(`Run ${pc.cyan('antigrav-rpc upgrade')} or visit ${info.releaseUrl}`);
+      } else {
+        console.log(pc.green(`✔ Updated antigrav-rpc to v${info.latestVersion}!`));
+      }
+    } catch (err) {
+      console.error(
+        pc.red(`✖ Update check failed: ${err instanceof Error ? err.message : String(err)}`)
+      );
+      process.exit(1);
+    }
   });
 
 program

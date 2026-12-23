@@ -20,16 +20,26 @@ export interface RpcStats {
     weeklyTokens: number;
     lastTickAt: number;
 }
+export interface LeaderboardProfile {
+    discordId: string;
+    username: string;
+    displayName: string;
+    avatarUrl: string;
+    syncToken: string;
+    joinedAt: number;
+}
 export interface RpcConfig {
     clientId: string;
     idleTimeoutMinutes: number;
     clearTimeoutMinutes: number;
     autoStartDaemon: boolean;
+    autoUpdate: boolean;
     showProject: boolean;
     assetBaseUrl: string;
     buttonLabel: string;
     buttonUrl: string;
     weeklyTokenLimit: number;
+    leaderboard?: LeaderboardProfile;
 }
 export interface DiscordActivityButton {
     label: string;
