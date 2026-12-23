@@ -25,7 +25,7 @@ export function parseModelIdentifier(raw) {
             effort: normalizeEffort(parenMatch[2]),
         };
     }
-    // Match hyphenated slug e.g. "gemini-4-carbon-medium"
+    // Match hyphenated slug e.g. "claude-opus-5-5-medium", "gemini-4-carbon-medium", "gemini-2-5-pro"
     if (trimmed.includes('-') && trimmed === trimmed.toLowerCase()) {
         const parts = trimmed.split('-').filter(Boolean);
         let effort;
@@ -33,9 +33,21 @@ export function parseModelIdentifier(raw) {
         if (last && /^(low|med|medium|high|extrahigh)$/.test(last)) {
             effort = normalizeEffort(parts.pop());
         }
-        const formatted = parts
+        // Merge consecutive numeric version parts: ["5", "5"] -> "5.5", ["2", "5"] -> "2.5"
+        const merged = [];
+        for (const p of parts) {
+            if (/^\d+$/.test(p) &&
+                merged.length > 0 &&
+                /^\d+(\.\d+)*$/.test(merged[merged.length - 1])) {
+                merged[merged.length - 1] = `${merged[merged.length - 1]}.${p}`;
+            }
+            else {
+                merged.push(p);
+            }
+        }
+        const formatted = merged
             .map((p) => {
-            if (/^\d+(\.\d+)?$/.test(p))
+            if (/^\d+(\.\d+)*$/.test(p))
                 return p;
             if (p === 'cli')
                 return 'CLI';
@@ -81,7 +93,8 @@ function scanSingleTranscript(filePath, weekCutoffMs) {
                 if (ts > lastStepMs)
                     lastStepMs = ts;
                 if (ts >= weekCutoffMs) {
-                    weeklyTokens += (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0);
+                    weeklyTokens +=
+                        (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0) + (obj.cache_read_tokens ?? 0);
                 }
             }
             if (obj.model) {

@@ -34581,12 +34581,13 @@ var import_node_fs2 = __toESM(require("node:fs"), 1);
 var import_node_path2 = __toESM(require("node:path"), 1);
 var DEFAULT_CLIENT_ID = "1575934186941063168";
 var DEFAULT_ASSET_BASE_URL = "https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites";
-var DEFAULT_REPO_URL = "https://github.com/IcecreamplayzYT/antigravity-rpc";
+var DEFAULT_REPO_URL = "https://icecreamplayzyt.github.io/antigravity-rpc/";
 var DEFAULT_CONFIG = {
   clientId: DEFAULT_CLIENT_ID,
   idleTimeoutMinutes: 10,
   clearTimeoutMinutes: 30,
   autoStartDaemon: true,
+  showProject: true,
   assetBaseUrl: DEFAULT_ASSET_BASE_URL,
   buttonLabel: "Install antigrav-rpc",
   buttonUrl: DEFAULT_REPO_URL,
@@ -34712,20 +34713,27 @@ function formatCumulativeTime(totalSeconds) {
   return `${secs}s total session time`;
 }
 function formatCompactTokens(tokens) {
-  if (tokens >= 1e6) return `${(tokens / 1e6).toFixed(2)}M`;
-  if (tokens >= 1e3) return `${(tokens / 1e3).toFixed(1)}K`;
+  if (tokens >= 1e9) {
+    return `${(tokens / 1e9).toFixed(1).replace(/\.0$/, "")}B`;
+  }
+  if (tokens >= 1e6) {
+    return `${(tokens / 1e6).toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (tokens >= 1e3) {
+    return `${(tokens / 1e3).toFixed(1).replace(/\.0$/, "")}K`;
+  }
   return String(Math.max(0, Math.floor(tokens)));
 }
 function formatWeeklyUsage(weeklyTokens, weeklyTokenLimit = 0, overrideText) {
   if (overrideText && overrideText.trim()) {
     const t = overrideText.trim();
-    return /weekly/i.test(t) ? t : `${t} weekly used`;
+    return /week/i.test(t) ? t : `${t} this week`;
   }
   if (weeklyTokenLimit > 0) {
     const pct = Math.min(100, Math.round(weeklyTokens / weeklyTokenLimit * 100));
     return `${pct}% weekly limit used`;
   }
-  return `${formatCompactTokens(weeklyTokens)} weekly tokens`;
+  return `${formatCompactTokens(weeklyTokens)} tokens this week`;
 }
 function resolveSpriteKeys(state, model = "Gemini", effort = "Med", assetBaseUrl = DEFAULT_ASSET_BASE_URL) {
   const baseKey = LARGE_IMAGE_KEYS[state] ?? "gemini_idle";
@@ -34771,7 +34779,11 @@ function buildDiscordActivity(rpcState, config, now = Date.now(), cycleSlot = 0,
   const statusText = effectiveState === "sleeping" ? STATE_LABELS.sleeping : cleanStatusText(rpcState.task, effectiveState);
   const totalTimeText = formatCumulativeTime(cumulativeSeconds);
   const weeklyText = formatWeeklyUsage(weeklyTokens, config.weeklyTokenLimit, rpcState.weeklyUsage);
-  const rotation = [statusText, totalTimeText, weeklyText];
+  const rotation = [statusText];
+  if (config.showProject && rpcState.project && rpcState.project !== "workspace") {
+    rotation.push(`Working on ${rpcState.project}`);
+  }
+  rotation.push(totalTimeText, weeklyText);
   const details = rotation[Math.abs(cycleSlot) % rotation.length];
   const payload = {
     name: rpcState.client === "gemini-cli" ? "Gemini CLI" : "Antigravity",
@@ -34824,8 +34836,16 @@ function parseModelIdentifier(raw) {
     if (last && /^(low|med|medium|high|extrahigh)$/.test(last)) {
       effort = normalizeEffort(parts.pop());
     }
-    const formatted = parts.map((p) => {
-      if (/^\d+(\.\d+)?$/.test(p)) return p;
+    const merged = [];
+    for (const p of parts) {
+      if (/^\d+$/.test(p) && merged.length > 0 && /^\d+(\.\d+)*$/.test(merged[merged.length - 1])) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]}.${p}`;
+      } else {
+        merged.push(p);
+      }
+    }
+    const formatted = merged.map((p) => {
+      if (/^\d+(\.\d+)*$/.test(p)) return p;
       if (p === "cli") return "CLI";
       return p.charAt(0).toUpperCase() + p.slice(1);
     }).join(" ");
@@ -34864,7 +34884,7 @@ function scanSingleTranscript(filePath, weekCutoffMs) {
         prevMs = ts;
         if (ts > lastStepMs) lastStepMs = ts;
         if (ts >= weekCutoffMs) {
-          weeklyTokens += (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0);
+          weeklyTokens += (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0) + (obj.cache_read_tokens ?? 0);
         }
       }
       if (obj.model) {
@@ -35395,14 +35415,15 @@ function installSkillFiles(sourceSkillDir = REPO_SKILL_DIR, targets = [ANTIGRAVI
 // src/cli.ts
 var program2 = new Command();
 program2.name("antigravity-rpc").description("One-command Discord Rich Presence for Antigravity and Gemini CLI").version("1.2.0");
-program2.command("setup", { isDefault: true }).description("One-click setup: save defaults, install hooks & skill, and start the background RPC").option("--client-id <id>", "Discord Application Client ID").option("--asset-base-url <url>", "HTTPS base URL for animated GIFs").option("--weekly-limit <tokens>", "Optional weekly token limit to show percentage").option("--no-hooks", "Skip installing hooks").option("--no-skill", "Skip installing the Agent Skill").option("--no-start", "Skip starting the background daemon").action(
+program2.command("setup", { isDefault: true }).description("One-click setup: save defaults, install hooks & skill, and start the background RPC").option("--client-id <id>", "Discord Application Client ID").option("--asset-base-url <url>", "HTTPS base URL for animated GIFs").option("--weekly-limit <tokens>", "Optional weekly token limit to show percentage").option("--show-project", "Show current project name on Discord card").option("--no-show-project", "Hide current project name on Discord card").option("--no-hooks", "Skip installing hooks").option("--no-skill", "Skip installing the Agent Skill").option("--no-start", "Skip starting the background daemon").action(
   (opts) => {
     const current = loadConfig();
     const saved = saveConfig({
       clientId: opts.clientId || current.clientId || DEFAULT_CLIENT_ID,
       assetBaseUrl: opts.assetBaseUrl || DEFAULT_ASSET_BASE_URL,
       buttonLabel: "Install antigrav-rpc",
-      buttonUrl: "https://github.com/IcecreamplayzYT/antigravity-rpc",
+      buttonUrl: "https://icecreamplayzyt.github.io/antigravity-rpc/",
+      ...typeof opts.showProject === "boolean" ? { showProject: opts.showProject } : {},
       ...opts.weeklyLimit ? { weeklyTokenLimit: Number(opts.weeklyLimit) || 0 } : {}
     });
     console.log(import_picocolors.default.green(`\u2714 Saved config to ${CONFIG_FILE}`));
@@ -35455,6 +35476,14 @@ program2.command("stop").description("Stop the background Discord RPC daemon").a
   } catch {
     import_node_fs7.default.unlinkSync(DAEMON_PID_FILE);
     console.log(import_picocolors.default.yellow("Cleaned up stale PID file."));
+  }
+});
+program2.command("config").description("View or update antigrav-rpc settings (e.g. --show-project / --no-show-project)").option("--show-project", "Show current project name on Discord").option("--no-show-project", "Hide current project name on Discord").action((opts) => {
+  if (typeof opts.showProject === "boolean") {
+    const saved = saveConfig({ showProject: opts.showProject });
+    console.log(import_picocolors.default.green(`\u2714 showProject set to ${saved.showProject}`));
+  } else {
+    console.log(loadConfig());
   }
 });
 program2.command("status").description("Show daemon status, live scanned history, and formatted Discord activity").action(() => {

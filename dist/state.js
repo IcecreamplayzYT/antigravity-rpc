@@ -3,12 +3,13 @@ import path from 'node:path';
 import { CONFIG_FILE, STATE_FILE, STATS_FILE } from './paths.js';
 export const DEFAULT_CLIENT_ID = '1575934186941063168';
 export const DEFAULT_ASSET_BASE_URL = 'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
-export const DEFAULT_REPO_URL = 'https://github.com/IcecreamplayzYT/antigravity-rpc';
+export const DEFAULT_REPO_URL = 'https://icecreamplayzyt.github.io/antigravity-rpc/';
 export const DEFAULT_CONFIG = {
     clientId: DEFAULT_CLIENT_ID,
     idleTimeoutMinutes: 10,
     clearTimeoutMinutes: 30,
     autoStartDaemon: true,
+    showProject: true,
     assetBaseUrl: DEFAULT_ASSET_BASE_URL,
     buttonLabel: 'Install antigrav-rpc',
     buttonUrl: DEFAULT_REPO_URL,
@@ -156,22 +157,27 @@ export function formatCumulativeTime(totalSeconds) {
     return `${secs}s total session time`;
 }
 export function formatCompactTokens(tokens) {
-    if (tokens >= 1_000_000)
-        return `${(tokens / 1_000_000).toFixed(2)}M`;
-    if (tokens >= 1_000)
-        return `${(tokens / 1_000).toFixed(1)}K`;
+    if (tokens >= 1_000_000_000) {
+        return `${(tokens / 1_000_000_000).toFixed(1).replace(/\.0$/, '')}B`;
+    }
+    if (tokens >= 1_000_000) {
+        return `${(tokens / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    }
+    if (tokens >= 1_000) {
+        return `${(tokens / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+    }
     return String(Math.max(0, Math.floor(tokens)));
 }
 export function formatWeeklyUsage(weeklyTokens, weeklyTokenLimit = 0, overrideText) {
     if (overrideText && overrideText.trim()) {
         const t = overrideText.trim();
-        return /weekly/i.test(t) ? t : `${t} weekly used`;
+        return /week/i.test(t) ? t : `${t} this week`;
     }
     if (weeklyTokenLimit > 0) {
         const pct = Math.min(100, Math.round((weeklyTokens / weeklyTokenLimit) * 100));
         return `${pct}% weekly limit used`;
     }
-    return `${formatCompactTokens(weeklyTokens)} weekly tokens`;
+    return `${formatCompactTokens(weeklyTokens)} tokens this week`;
 }
 export function resolveSpriteKeys(state, model = 'Gemini', effort = 'Med', assetBaseUrl = DEFAULT_ASSET_BASE_URL) {
     const baseKey = LARGE_IMAGE_KEYS[state] ?? 'gemini_idle';
@@ -232,7 +238,11 @@ export function buildDiscordActivity(rpcState, config, now = Date.now(), cycleSl
         : cleanStatusText(rpcState.task, effectiveState);
     const totalTimeText = formatCumulativeTime(cumulativeSeconds);
     const weeklyText = formatWeeklyUsage(weeklyTokens, config.weeklyTokenLimit, rpcState.weeklyUsage);
-    const rotation = [statusText, totalTimeText, weeklyText];
+    const rotation = [statusText];
+    if (config.showProject && rpcState.project && rpcState.project !== 'workspace') {
+        rotation.push(`Working on ${rpcState.project}`);
+    }
+    rotation.push(totalTimeText, weeklyText);
     const details = rotation[Math.abs(cycleSlot) % rotation.length];
     const payload = {
         name: rpcState.client === 'gemini-cli' ? 'Gemini CLI' : 'Antigravity',

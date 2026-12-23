@@ -52,7 +52,7 @@ export function parseModelIdentifier(raw?: string): { model?: string; effort?: E
     };
   }
 
-  // Match hyphenated slug e.g. "gemini-4-carbon-medium"
+  // Match hyphenated slug e.g. "claude-opus-5-5-medium", "gemini-4-carbon-medium", "gemini-2-5-pro"
   if (trimmed.includes('-') && trimmed === trimmed.toLowerCase()) {
     const parts = trimmed.split('-').filter(Boolean);
     let effort: EffortLevel | undefined;
@@ -60,9 +60,24 @@ export function parseModelIdentifier(raw?: string): { model?: string; effort?: E
     if (last && /^(low|med|medium|high|extrahigh)$/.test(last)) {
       effort = normalizeEffort(parts.pop());
     }
-    const formatted = parts
+
+    // Merge consecutive numeric version parts: ["5", "5"] -> "5.5", ["2", "5"] -> "2.5"
+    const merged: string[] = [];
+    for (const p of parts) {
+      if (
+        /^\d+$/.test(p) &&
+        merged.length > 0 &&
+        /^\d+(\.\d+)*$/.test(merged[merged.length - 1])
+      ) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]}.${p}`;
+      } else {
+        merged.push(p);
+      }
+    }
+
+    const formatted = merged
       .map((p) => {
-        if (/^\d+(\.\d+)?$/.test(p)) return p;
+        if (/^\d+(\.\d+)*$/.test(p)) return p;
         if (p === 'cli') return 'CLI';
         return p.charAt(0).toUpperCase() + p.slice(1);
       })
@@ -96,6 +111,7 @@ function scanSingleTranscript(filePath: string, weekCutoffMs: number): Omit<File
         content?: string;
         input_tokens?: number;
         output_tokens?: number;
+        cache_read_tokens?: number;
       };
 
       const ts = obj.created_at ? Date.parse(obj.created_at) : NaN;
@@ -114,7 +130,8 @@ function scanSingleTranscript(filePath: string, weekCutoffMs: number): Omit<File
         if (ts > lastStepMs) lastStepMs = ts;
 
         if (ts >= weekCutoffMs) {
-          weeklyTokens += (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0);
+          weeklyTokens +=
+            (obj.input_tokens ?? 0) + (obj.output_tokens ?? 0) + (obj.cache_read_tokens ?? 0);
         }
       }
 

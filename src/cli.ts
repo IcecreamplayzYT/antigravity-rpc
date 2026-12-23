@@ -43,6 +43,8 @@ program
   .option('--client-id <id>', 'Discord Application Client ID')
   .option('--asset-base-url <url>', 'HTTPS base URL for animated GIFs')
   .option('--weekly-limit <tokens>', 'Optional weekly token limit to show percentage')
+  .option('--show-project', 'Show current project name on Discord card')
+  .option('--no-show-project', 'Hide current project name on Discord card')
   .option('--no-hooks', 'Skip installing hooks')
   .option('--no-skill', 'Skip installing the Agent Skill')
   .option('--no-start', 'Skip starting the background daemon')
@@ -51,6 +53,7 @@ program
       clientId?: string;
       assetBaseUrl?: string;
       weeklyLimit?: string;
+      showProject?: boolean;
       hooks: boolean;
       skill: boolean;
       start: boolean;
@@ -60,7 +63,8 @@ program
         clientId: opts.clientId || current.clientId || DEFAULT_CLIENT_ID,
         assetBaseUrl: opts.assetBaseUrl || DEFAULT_ASSET_BASE_URL,
         buttonLabel: 'Install antigrav-rpc',
-        buttonUrl: 'https://github.com/IcecreamplayzYT/antigravity-rpc',
+        buttonUrl: 'https://icecreamplayzyt.github.io/antigravity-rpc/',
+        ...(typeof opts.showProject === 'boolean' ? { showProject: opts.showProject } : {}),
         ...(opts.weeklyLimit ? { weeklyTokenLimit: Number(opts.weeklyLimit) || 0 } : {}),
       });
       console.log(pc.green(`✔ Saved config to ${CONFIG_FILE}`));
@@ -130,6 +134,20 @@ program
     } catch {
       fs.unlinkSync(DAEMON_PID_FILE);
       console.log(pc.yellow('Cleaned up stale PID file.'));
+    }
+  });
+
+program
+  .command('config')
+  .description('View or update antigrav-rpc settings (e.g. --show-project / --no-show-project)')
+  .option('--show-project', 'Show current project name on Discord')
+  .option('--no-show-project', 'Hide current project name on Discord')
+  .action((opts: { showProject?: boolean }) => {
+    if (typeof opts.showProject === 'boolean') {
+      const saved = saveConfig({ showProject: opts.showProject });
+      console.log(pc.green(`✔ showProject set to ${saved.showProject}`));
+    } else {
+      console.log(loadConfig());
     }
   });
 

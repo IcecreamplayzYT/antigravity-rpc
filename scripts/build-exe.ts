@@ -11,11 +11,16 @@ const DIST_BUNDLE = path.join(ROOT, 'dist', 'antigravity-rpc.cjs');
 const RELEASE_DIR = path.join(ROOT, 'release');
 const OUT_EXE = path.join(RELEASE_DIR, 'AntigravityRPC.exe');
 const SKILL_MD = path.join(ROOT, '.agents', 'skills', 'gemini-rpc', 'SKILL.md');
+const ICON_ICO = path.join(ROOT, 'assets', 'icon.ico');
 const CS_SRC = path.join(ROOT, 'scripts', 'AntigravityRPC.cs');
 
 async function main() {
   fs.mkdirSync(path.dirname(DIST_BUNDLE), { recursive: true });
   fs.mkdirSync(RELEASE_DIR, { recursive: true });
+
+  if (!fs.existsSync(ICON_ICO)) {
+    throw new Error(`Icon not found at ${ICON_ICO}. Run \`npm run generate:icon\` first.`);
+  }
 
   await build({
     entryPoints: [path.join(ROOT, 'src', 'cli.ts')],
@@ -56,16 +61,20 @@ async function main() {
       '/nologo',
       '/target:winexe',
       '/optimize+',
+      `/win32icon:${ICON_ICO}`,
+      '/reference:System.Windows.Forms.dll',
+      '/reference:System.Drawing.dll',
       `/out:${OUT_EXE}`,
       `/resource:${DIST_BUNDLE},antigravity-rpc.cjs`,
       `/resource:${SKILL_MD},SKILL.md`,
+      `/resource:${ICON_ICO},icon.ico`,
       CS_SRC,
     ],
     { stdio: 'inherit' }
   );
 
   const exeSizeKb = (fs.statSync(OUT_EXE).size / 1024).toFixed(1);
-  console.log(`Compiled background Windows executable -> ${OUT_EXE} (${exeSizeKb} KB)`);
+  console.log(`Compiled tray Windows executable -> ${OUT_EXE} (${exeSizeKb} KB)`);
 }
 
 main().catch((err) => {

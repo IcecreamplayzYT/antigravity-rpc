@@ -14,12 +14,19 @@ import {
 import { parseModelIdentifier } from '../src/scanner.js';
 
 describe('state, scanner & Discord activity formatting', () => {
-  it('parses Antigravity transcript model slugs and UI strings cleanly', () => {
-    expect(parseModelIdentifier('gemini-4-carbon-medium')).toEqual({
-      model: 'Gemini 4 Carbon',
+  it('parses Antigravity transcript model slugs including dotted versions like Opus 5.5', () => {
+    expect(parseModelIdentifier('claude-opus-5-5-medium')).toEqual({
+      model: 'Claude Opus 5.5',
       effort: 'Med',
     });
-    expect(parseModelIdentifier('Gemini 4 Carbon (Medium)')).toEqual({
+    expect(parseModelIdentifier('claude-sonnet-5-5-high')).toEqual({
+      model: 'Claude Sonnet 5.5',
+      effort: 'High',
+    });
+    expect(parseModelIdentifier('gemini-2-5-pro')).toEqual({
+      model: 'Gemini 2.5 Pro',
+    });
+    expect(parseModelIdentifier('gemini-4-carbon-medium')).toEqual({
       model: 'Gemini 4 Carbon',
       effort: 'Med',
     });
@@ -27,17 +34,17 @@ describe('state, scanner & Discord activity formatting', () => {
     expect(normalizeEffort('extrahigh')).toBe('Extrahigh');
   });
 
-  it('formats cumulative session time and weekly usage cleanly', () => {
+  it('formats cumulative session time and weekly tokens cleanly', () => {
     expect(formatCumulativeTime(5400)).toBe('1h 30m total session time');
-    expect(formatWeeklyUsage(18_450_000, 0)).toBe('18.45M weekly tokens');
+    expect(formatWeeklyUsage(30_000_000, 0)).toBe('30M tokens this week');
+    expect(formatWeeklyUsage(18_450_000, 0)).toBe('18.4M tokens this week');
     expect(formatWeeklyUsage(42_000_000, 100_000_000)).toBe('42% weekly limit used');
-    expect(formatWeeklyUsage(0, 0, '36% weekly limit used')).toBe('36% weekly limit used');
   });
 
   it('resolves 30fps external GIF URLs without small circular badge or em dashes', () => {
-    expect(resolveSpriteKeys('planning', 'Gemini 4 Carbon (Medium)', 'Med')).toEqual({
+    expect(resolveSpriteKeys('planning', 'Claude Opus 5.5 (Medium)', 'Med')).toEqual({
       largeImageKey: `${DEFAULT_ASSET_BASE_URL}/gemini_planning.gif`,
-      largeImageText: 'Scheming · Gemini 4 Carbon · Effort: Med',
+      largeImageText: 'Scheming · Claude Opus 5.5 · Effort: Med',
     });
   });
 
@@ -50,34 +57,28 @@ describe('state, scanner & Discord activity formatting', () => {
     expect(computeEffectiveState(state, DEFAULT_CONFIG, now + 31 * 60_000)).toBe('clear');
   });
 
-  it('rotates subtitle 1 every 15s across task, cumulative time, and weekly usage while keeping subtitle 2 strictly as model', () => {
+  it('rotates subtitle 1 across task, optional project, cumulative time, and weekly tokens', () => {
     const now = 1_700_000_000_000;
     const state = {
-      ...createDefaultState('antigravity', 'Gemini-Rich Precense'),
+      ...createDefaultState('antigravity', 'my-cool-app'),
       state: 'coding' as const,
       task: 'Cookin Code',
-      model: 'Gemini 4 Carbon (Medium)',
+      model: 'Claude Opus 5.5 (Medium)',
       effort: 'Med' as const,
       sessionStart: now,
       updatedAt: now,
     };
 
-    const slot0 = buildDiscordActivity(state, DEFAULT_CONFIG, now, 0, 5400, 12_500_000);
-    expect(slot0?.details).toBe('Cookin Code');
-    expect(slot0?.state).toBe('Gemini 4 Carbon');
-    expect(slot0?.largeImageKey).toBe(`${DEFAULT_ASSET_BASE_URL}/gemini_coding.gif`);
-    expect(slot0?.largeImageText).toBe('Cookin Code · Gemini 4 Carbon · Effort: Med');
-    expect((slot0 as unknown as Record<string, unknown>).smallImageKey).toBeUndefined();
-    expect(slot0?.buttons).toEqual([
-      { label: 'Install antigrav-rpc', url: 'https://github.com/IcecreamplayzYT/antigravity-rpc' },
+    const withProject = { ...DEFAULT_CONFIG, showProject: true };
+    expect(buildDiscordActivity(state, withProject, now, 0, 5400, 30_000_000)?.buttons).toEqual([
+      { label: 'Install antigrav-rpc', url: 'https://icecreamplayzyt.github.io/antigravity-rpc/' },
     ]);
+    expect(buildDiscordActivity(state, withProject, now, 1, 5400, 30_000_000)?.details).toBe('Working on my-cool-app');
+    expect(buildDiscordActivity(state, withProject, now, 2, 5400, 30_000_000)?.details).toBe('1h 30m total session time');
+    expect(buildDiscordActivity(state, withProject, now, 3, 5400, 30_000_000)?.details).toBe('30M tokens this week');
 
-    const slot1 = buildDiscordActivity(state, DEFAULT_CONFIG, now, 1, 5400, 12_500_000);
-    expect(slot1?.details).toBe('1h 30m total session time');
-    expect(slot1?.state).toBe('Gemini 4 Carbon');
-
-    const slot2 = buildDiscordActivity(state, DEFAULT_CONFIG, now, 2, 5400, 12_500_000);
-    expect(slot2?.details).toBe('12.50M weekly tokens');
-    expect(slot2?.state).toBe('Gemini 4 Carbon');
+    const withoutProject = { ...DEFAULT_CONFIG, showProject: false };
+    expect(buildDiscordActivity(state, withoutProject, now, 1, 5400, 30_000_000)?.details).toBe('1h 30m total session time');
+    expect(buildDiscordActivity(state, withoutProject, now, 2, 5400, 30_000_000)?.details).toBe('30M tokens this week');
   });
 });

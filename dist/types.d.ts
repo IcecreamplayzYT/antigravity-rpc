@@ -25,6 +25,7 @@ export interface RpcConfig {
     idleTimeoutMinutes: number;
     clearTimeoutMinutes: number;
     autoStartDaemon: boolean;
+    showProject: boolean;
     assetBaseUrl: string;
     buttonLabel: string;
     buttonUrl: string;

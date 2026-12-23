@@ -1,12 +1,327 @@
 using System;
 using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
+using System.Windows.Forms;
 using Microsoft.Win32;
 
 namespace AntigravityRPC
 {
+    /// <summary>
+    /// Clean, dark Epic Games Launcher-style tray menu renderer.
+    /// </summary>
+    internal sealed class DarkTrayColorTable : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(20, 20, 24); } }
+        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(20, 20, 24); } }
+        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(20, 20, 24); } }
+        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(20, 20, 24); } }
+        public override Color MenuBorder { get { return Color.FromArgb(46, 46, 56); } }
+        public override Color MenuItemBorder { get { return Color.Transparent; } }
+        public override Color MenuItemSelected { get { return Color.FromArgb(38, 38, 48); } }
+        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(38, 38, 48); } }
+        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(38, 38, 48); } }
+        public override Color SeparatorDark { get { return Color.FromArgb(40, 40, 50); } }
+        public override Color SeparatorLight { get { return Color.FromArgb(40, 40, 50); } }
+    }
+
+    internal sealed class EpicTrayRenderer : ToolStripProfessionalRenderer
+    {
+        public EpicTrayRenderer() : base(new DarkTrayColorTable())
+        {
+            RoundedEdges = false;
+        }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            Rectangle rect = new Rectangle(6, 2, e.Item.Width - 12, e.Item.Height - 4);
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            if (e.Item.Selected && e.Item.Enabled)
+            {
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(42, 43, 54)))
+                using (GraphicsPath path = RoundedRect(rect, 6))
+                {
+                    e.Graphics.FillPath(b, path);
+                }
+            }
+        }
+
+        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            Rectangle box = new Rectangle(12, (e.Item.Height - 14) / 2, 14, 14);
+            using (SolidBrush bg = new SolidBrush(Color.FromArgb(56, 189, 248)))
+            using (GraphicsPath path = RoundedRect(box, 4))
+            {
+                e.Graphics.FillPath(bg, path);
+            }
+            using (Pen pen = new Pen(Color.FromArgb(13, 17, 23), 2f))
+            {
+                e.Graphics.DrawLines(pen, new Point[]
+                {
+                    new Point(box.X + 3, box.Y + 7),
+                    new Point(box.X + 6, box.Y + 10),
+                    new Point(box.X + 11, box.Y + 4)
+                });
+            }
+        }
+
+        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+        {
+            int y = e.Item.Height / 2;
+            using (Pen pen = new Pen(Color.FromArgb(42, 43, 54)))
+            {
+                e.Graphics.DrawLine(pen, 12, y, e.Item.Width - 12, y);
+            }
+        }
+
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            using (Pen pen = new Pen(Color.FromArgb(52, 54, 66)))
+            {
+                e.Graphics.DrawRectangle(pen, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
+            }
+        }
+
+        private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+        {
+            int d = radius * 2;
+            GraphicsPath path = new GraphicsPath();
+            path.AddArc(bounds.X, bounds.Y, d, d, 180, 90);
+            path.AddArc(bounds.Right - d, bounds.Y, d, d, 270, 90);
+            path.AddArc(bounds.Right - d, bounds.Bottom - d, d, d, 0, 90);
+            path.AddArc(bounds.X, bounds.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+
+    internal sealed class TrayAppContext : ApplicationContext
+    {
+        private readonly string _homeDir;
+        private readonly string _bundlePath;
+        private readonly string _configPath;
+        private readonly NotifyIcon _trayIcon;
+        private readonly ContextMenuStrip _menu;
+        private readonly ToolStripMenuItem _statusItem;
+        private readonly ToolStripMenuItem _toggleItem;
+        private readonly ToolStripMenuItem _showProjectItem;
+        private readonly System.Windows.Forms.Timer _watchTimer;
+
+        private Process _daemonProc;
+        private bool _paused;
+
+        public TrayAppContext(string homeDir, string bundlePath)
+        {
+            _homeDir = homeDir;
+            _bundlePath = bundlePath;
+            _configPath = Path.Combine(homeDir, ".gemini-rpc", "config.json");
+            _paused = false;
+
+            Font uiFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
+            Font boldFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
+
+            _statusItem = new ToolStripMenuItem("●  Antigravity  ·  Active")
+            {
+                Enabled = false,
+                Font = boldFont,
+                ForeColor = Color.FromArgb(52, 211, 153),
+                Padding = new Padding(4, 6, 12, 6)
+            };
+
+            _toggleItem = MakeItem("Turn Off RPC", uiFont, OnTogglePause);
+            _showProjectItem = MakeItem("Show Current Project", uiFont, OnToggleShowProject);
+            _showProjectItem.Checked = ReadShowProjectSetting();
+
+            ToolStripMenuItem dashboardItem = MakeItem("Open Web Dashboard", uiFont, OnOpenDashboard);
+            ToolStripMenuItem restartItem = MakeItem("Restart RPC", uiFont, OnRestart);
+            ToolStripMenuItem quitItem = MakeItem("Exit", uiFont, OnQuit);
+            quitItem.ForeColor = Color.FromArgb(248, 113, 113);
+
+            _menu = new ContextMenuStrip
+            {
+                Renderer = new EpicTrayRenderer(),
+                ShowImageMargin = true,
+                ShowCheckMargin = true,
+                BackColor = Color.FromArgb(20, 20, 24),
+                ForeColor = Color.FromArgb(236, 238, 245),
+                Font = uiFont,
+                Padding = new Padding(4, 6, 4, 6),
+                MinimumSize = new Size(220, 0)
+            };
+
+            _menu.Items.Add(_statusItem);
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(_toggleItem);
+            _menu.Items.Add(_showProjectItem);
+            _menu.Items.Add(dashboardItem);
+            _menu.Items.Add(restartItem);
+            _menu.Items.Add(new ToolStripSeparator());
+            _menu.Items.Add(quitItem);
+
+            _trayIcon = new NotifyIcon
+            {
+                Icon = LoadEmbeddedIcon(),
+                Text = "Antigravity RPC",
+                ContextMenuStrip = _menu,
+                Visible = true
+            };
+            _trayIcon.MouseUp += OnTrayMouseUp;
+
+            _watchTimer = new System.Windows.Forms.Timer { Interval = 5000 };
+            _watchTimer.Tick += delegate { SyncDaemonState(); };
+            _watchTimer.Start();
+
+            SyncDaemonState();
+        }
+
+        private static ToolStripMenuItem MakeItem(string text, Font font, EventHandler onClick)
+        {
+            return new ToolStripMenuItem(text, null, onClick)
+            {
+                Font = font,
+                ForeColor = Color.FromArgb(236, 238, 245),
+                Padding = new Padding(4, 6, 14, 6)
+            };
+        }
+
+        private void OnTrayMouseUp(object sender, MouseEventArgs e)
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                // Left-click also opens the sleek dark menu just like Epic Games Launcher
+                MethodInfo mi = typeof(NotifyIcon).GetMethod(
+                    "ShowContextMenu",
+                    BindingFlags.Instance | BindingFlags.NonPublic
+                );
+                if (mi != null) mi.Invoke(_trayIcon, null);
+            }
+        }
+
+        private static Icon LoadEmbeddedIcon()
+        {
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                using (Stream s = asm.GetManifestResourceStream("icon.ico"))
+                {
+                    if (s != null) return new Icon(s);
+                }
+            }
+            catch { }
+            return SystemIcons.Application;
+        }
+
+        private bool ReadShowProjectSetting()
+        {
+            try
+            {
+                if (!File.Exists(_configPath)) return true;
+                string raw = File.ReadAllText(_configPath);
+                Match m = Regex.Match(raw, "\"showProject\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
+                if (m.Success) return m.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { }
+            return true;
+        }
+
+        private void OnOpenDashboard(object sender, EventArgs e)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "https://icecreamplayzyt.github.io/antigravity-rpc/",
+                    UseShellExecute = true
+                });
+            }
+            catch { }
+        }
+
+        private void OnToggleShowProject(object sender, EventArgs e)
+        {
+            bool next = !_showProjectItem.Checked;
+            _showProjectItem.Checked = next;
+            Program.RunNodeSilent(_bundlePath, next ? "config --show-project" : "config --no-show-project");
+        }
+
+        private void OnTogglePause(object sender, EventArgs e)
+        {
+            _paused = !_paused;
+            if (_paused)
+            {
+                StopDaemon();
+                _toggleItem.Text = "Turn On RPC";
+                _statusItem.Text = "●  Antigravity  ·  Off";
+                _statusItem.ForeColor = Color.FromArgb(148, 163, 184);
+                _trayIcon.Text = "Antigravity RPC (Off)";
+            }
+            else
+            {
+                _toggleItem.Text = "Turn Off RPC";
+                SyncDaemonState();
+            }
+        }
+
+        private void OnRestart(object sender, EventArgs e)
+        {
+            _paused = false;
+            _toggleItem.Text = "Turn Off RPC";
+            StopDaemon();
+            SyncDaemonState();
+        }
+
+        private void OnQuit(object sender, EventArgs e)
+        {
+            _watchTimer.Stop();
+            StopDaemon();
+            _trayIcon.Visible = false;
+            _trayIcon.Dispose();
+            ExitThread();
+        }
+
+        private void SyncDaemonState()
+        {
+            if (_paused) return;
+
+            bool agyActive = Program.IsAntigravityRunning(_homeDir);
+            if (agyActive)
+            {
+                if (_daemonProc == null || _daemonProc.HasExited)
+                {
+                    if (!Program.IsPidFileAlive())
+                    {
+                        _daemonProc = Program.StartNodeDaemon(_bundlePath);
+                    }
+                }
+                _statusItem.Text = "●  Antigravity  ·  Active";
+                _statusItem.ForeColor = Color.FromArgb(52, 211, 153);
+                _trayIcon.Text = "Antigravity RPC (Active)";
+            }
+            else
+            {
+                StopDaemon();
+                _statusItem.Text = "●  Antigravity  ·  Standby";
+                _statusItem.ForeColor = Color.FromArgb(251, 191, 36);
+                _trayIcon.Text = "Antigravity RPC (Standby)";
+            }
+        }
+
+        private void StopDaemon()
+        {
+            if (_daemonProc != null && !_daemonProc.HasExited)
+            {
+                try { _daemonProc.Kill(); } catch { }
+                _daemonProc = null;
+            }
+            Program.RunNodeSilent(_bundlePath, "stop");
+        }
+    }
+
     internal static class Program
     {
         private const string MutexName = "Local\\AntigravityRPCBackgroundWatcher";
@@ -32,10 +347,7 @@ namespace AntigravityRPC
             bool createdNew;
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
             {
-                if (!createdNew)
-                {
-                    return 0; // Already running silently in background
-                }
+                if (!createdNew) return 0;
 
                 Directory.CreateDirectory(runtimeDir);
                 Directory.CreateDirectory(skillDir);
@@ -43,40 +355,16 @@ namespace AntigravityRPC
                 ExtractResource("SKILL.md", skillPath);
 
                 RegisterStartup();
-                RunNodeSilent(bundlePath, "setup");
+                RunNodeSilent(bundlePath, "setup --no-start");
 
-                Process daemonProc = null;
-
-                while (true)
-                {
-                    bool agyActive = IsAntigravityRunning(homeDir);
-
-                    if (agyActive)
-                    {
-                        if (daemonProc == null || daemonProc.HasExited)
-                        {
-                            if (!IsPidFileAlive())
-                            {
-                                daemonProc = StartNodeDaemon(bundlePath);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        if (daemonProc != null && !daemonProc.HasExited)
-                        {
-                            try { daemonProc.Kill(); } catch { }
-                            daemonProc = null;
-                        }
-                        RunNodeSilent(bundlePath, "stop");
-                    }
-
-                    Thread.Sleep(5000);
-                }
+                Application.EnableVisualStyles();
+                Application.SetCompatibleTextRenderingDefault(false);
+                Application.Run(new TrayAppContext(homeDir, bundlePath));
+                return 0;
             }
         }
 
-        private static bool IsAntigravityRunning(string homeDir)
+        internal static bool IsAntigravityRunning(string homeDir)
         {
             try
             {
@@ -97,7 +385,6 @@ namespace AntigravityRPC
                     }
                 }
 
-                // Also check if Antigravity holds an active presence lock file
                 string presenceDir = Path.Combine(homeDir, ".gemini", "antigravity", "presence");
                 if (Directory.Exists(presenceDir))
                 {
@@ -105,14 +392,10 @@ namespace AntigravityRPC
                     {
                         try
                         {
-                            using (File.Open(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
-                            {
-                                // Not locked by Antigravity
-                            }
+                            using (File.Open(lockFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
                         }
                         catch (IOException)
                         {
-                            // Locked by running Antigravity instance!
                             return true;
                         }
                     }
@@ -122,7 +405,7 @@ namespace AntigravityRPC
             return false;
         }
 
-        private static bool IsPidFileAlive()
+        internal static bool IsPidFileAlive()
         {
             try
             {
@@ -149,7 +432,7 @@ namespace AntigravityRPC
             return "node.exe";
         }
 
-        private static Process StartNodeDaemon(string bundlePath)
+        internal static Process StartNodeDaemon(string bundlePath)
         {
             try
             {
@@ -169,7 +452,7 @@ namespace AntigravityRPC
             }
         }
 
-        private static void RunNodeSilent(string bundlePath, string subcommand)
+        internal static void RunNodeSilent(string bundlePath, string subcommand)
         {
             if (!File.Exists(bundlePath)) return;
             try
@@ -212,7 +495,6 @@ namespace AntigravityRPC
             try
             {
                 string exePath = Assembly.GetExecutingAssembly().Location;
-                // Copy exe to persistent ~/.gemini-rpc/AntigravityRPC.exe so user can delete Downloads copy safely
                 string homeDir = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
                 string installedExe = Path.Combine(homeDir, ".gemini-rpc", "AntigravityRPC.exe");
                 if (!string.Equals(Path.GetFullPath(exePath), Path.GetFullPath(installedExe), StringComparison.OrdinalIgnoreCase))
@@ -224,10 +506,7 @@ namespace AntigravityRPC
 
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, true))
                 {
-                    if (key != null)
-                    {
-                        key.SetValue(RunValueName, "\"" + exePath + "\"");
-                    }
+                    if (key != null) key.SetValue(RunValueName, "\"" + exePath + "\"");
                 }
             }
             catch { }
@@ -239,10 +518,7 @@ namespace AntigravityRPC
             {
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunRegistryKey, true))
                 {
-                    if (key != null)
-                    {
-                        key.DeleteValue(RunValueName, false);
-                    }
+                    if (key != null) key.DeleteValue(RunValueName, false);
                 }
             }
             catch { }

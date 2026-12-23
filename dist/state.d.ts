@@ -1,7 +1,7 @@
 import { ActivityState, ClientType, DiscordActivityPayload, EffortLevel, RpcConfig, RpcState, RpcStats } from './types.js';
 export declare const DEFAULT_CLIENT_ID = "1575934186941063168";
 export declare const DEFAULT_ASSET_BASE_URL = "https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites";
-export declare const DEFAULT_REPO_URL = "https://github.com/IcecreamplayzYT/antigravity-rpc";
+export declare const DEFAULT_REPO_URL = "https://icecreamplayzyt.github.io/antigravity-rpc/";
 export declare const DEFAULT_CONFIG: RpcConfig;
 export declare function createDefaultState(client?: ClientType, project?: string): RpcState;
 /** Atomically writes JSON to disk using a temp file + rename to avoid partial reads. */
