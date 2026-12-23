@@ -41,7 +41,7 @@ namespace AntigravityRPC
         {
             // Don't highlight the non-clickable status header
             if (e.Item.Tag != null && e.Item.Tag.Equals("header")) return;
-            Rectangle rect = new Rectangle(6, 2, e.Item.Width - 12, e.Item.Height - 4);
+            Rectangle rect = new Rectangle(6, 1, e.Item.Width - 12, e.Item.Height - 2);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             if (e.Item.Selected && e.Item.Enabled)
             {
@@ -55,9 +55,21 @@ namespace AntigravityRPC
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            // Preserve custom ForeColor (e.g. emerald green status / coral exit) without WinForms graying it out
-            e.TextColor = e.Item.ForeColor;
-            base.OnRenderItemText(e);
+            // Center text vertically inside the exact item height so highlight & text align cleanly
+            Rectangle textRect = new Rectangle(
+                e.TextRectangle.X,
+                0,
+                e.Item.Width - e.TextRectangle.X - 10,
+                e.Item.Height
+            );
+            TextRenderer.DrawText(
+                e.Graphics,
+                e.Text,
+                e.TextFont,
+                textRect,
+                e.Item.ForeColor,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+            );
         }
 
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
@@ -144,7 +156,8 @@ namespace AntigravityRPC
                 Tag = "header",
                 Font = boldFont,
                 ForeColor = Color.FromArgb(52, 211, 153),
-                Padding = new Padding(2, 5, 14, 5)
+                AutoSize = false,
+                Size = new Size(216, 30)
             };
 
             _toggleItem = MakeItem("Turn Off RPC", uiFont, OnTogglePause);
@@ -208,7 +221,8 @@ namespace AntigravityRPC
             {
                 Font = font,
                 ForeColor = Color.FromArgb(236, 238, 245),
-                Padding = new Padding(4, 6, 14, 6)
+                AutoSize = false,
+                Size = new Size(216, 30)
             };
         }
 

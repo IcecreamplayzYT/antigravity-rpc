@@ -14,25 +14,18 @@
       --surface: #0f111a;
       --surface-2: #151824;
       --border: #222638;
-      --border-hi: #343b57;
       --text: #eef1f8;
       --muted: #8b94ad;
       --gem-blue: #4285f4;
       --gem-cyan: #38bdf8;
-      --gem-violet: #9b72cb;
-      --gem-pink: #d96570;
       --green: #34d399;
       --discord-bg: #111214;
-      --discord-card: #1e1f22;
       --discord-btn: #4e5058;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background:
-        radial-gradient(900px 420px at 50% -80px, rgba(66, 133, 244, 0.14), transparent 70%),
-        radial-gradient(600px 320px at 80% 10%, rgba(155, 114, 203, 0.10), transparent 65%),
-        var(--bg);
+      background: var(--bg);
       color: var(--text);
       line-height: 1.6;
       min-height: 100vh;
@@ -45,7 +38,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid rgba(34, 38, 56, 0.7);
+      border-bottom: 1px solid var(--border);
     }
     .nav-brand {
       display: flex;
@@ -63,7 +56,6 @@
 
     .wrap { max-width: 1040px; margin: 0 auto; padding: 3.5rem 1.5rem 4.5rem; }
 
-    /* Hero split inspired by claude-rpc.com, styled with geminicli.com palette */
     .hero {
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
@@ -74,34 +66,17 @@
     @media (max-width: 820px) {
       .hero { grid-template-columns: 1fr; }
     }
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.78rem;
-      color: var(--gem-cyan);
-      background: rgba(56, 189, 248, 0.08);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      padding: 0.3rem 0.75rem;
-      border-radius: 999px;
-      margin-bottom: 1.25rem;
-    }
     h1 {
-      font-size: clamp(2.2rem, 4.5vw, 3.2rem);
+      font-size: clamp(2.2rem, 4.5vw, 3.1rem);
       font-weight: 800;
-      letter-spacing: -0.035em;
-      line-height: 1.1;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
       margin-bottom: 1rem;
-    }
-    .grad {
-      background: linear-gradient(90deg, var(--gem-blue), var(--gem-violet), var(--gem-pink));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      color: var(--text);
     }
     .lead {
       color: var(--muted);
-      font-size: 1.05rem;
+      font-size: 1.02rem;
       margin-bottom: 1.75rem;
       max-width: 520px;
     }
@@ -109,28 +84,26 @@
       display: flex;
       flex-wrap: wrap;
       gap: 0.75rem;
-      margin-bottom: 1.25rem;
     }
     .btn {
       display: inline-flex;
       align-items: center;
       gap: 0.5rem;
-      padding: 0.78rem 1.35rem;
+      padding: 0.76rem 1.3rem;
       border-radius: 10px;
       font-weight: 600;
       font-size: 0.92rem;
       text-decoration: none;
       cursor: pointer;
       border: 1px solid var(--border);
-      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
-    .btn:hover { transform: translateY(-1px); }
     .btn-primary {
-      background: linear-gradient(135deg, var(--gem-blue), var(--gem-violet));
+      background: var(--gem-blue);
       color: #fff;
       border-color: transparent;
-      box-shadow: 0 8px 24px rgba(66, 133, 244, 0.28);
     }
+    .btn-primary:hover { background: #3b78e7; }
     .btn-ghost {
       background: var(--surface);
       color: var(--text);
@@ -143,7 +116,6 @@
       border: 1px solid var(--border);
       border-radius: 16px;
       padding: 1.15rem;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
     }
     .discord-kicker {
       font-size: 0.72rem;
@@ -152,9 +124,6 @@
       letter-spacing: 0.05em;
       color: #b5bac1;
       margin-bottom: 0.75rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
     }
     .discord-body {
       display: flex;
@@ -164,7 +133,8 @@
     .discord-art {
       width: 84px;
       height: 84px;
-      border-radius: 12px;
+      border-radius: 16px;
+      overflow: hidden;
       image-rendering: pixelated;
       flex-shrink: 0;
       background: #0d1117;
@@ -207,14 +177,13 @@
     .state-tab.active, .state-tab:hover {
       color: var(--text);
       border-color: var(--gem-blue);
-      background: rgba(66, 133, 244, 0.14);
+      background: var(--surface-2);
     }
 
-    /* Terminal Install Section (geminicli.com aesthetic) */
     .panel {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
+      border-radius: 14px;
       padding: 1.75rem;
       margin-bottom: 1.5rem;
     }
@@ -226,13 +195,8 @@
       gap: 1rem;
       flex-wrap: wrap;
     }
-    .panel h2 { font-size: 1.15rem; font-weight: 700; display: flex; align-items: center; gap: 0.55rem; }
-    .prompt-mark {
-      font-family: 'JetBrains Mono', monospace;
-      background: linear-gradient(90deg, var(--gem-cyan), var(--gem-violet));
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
+    .panel h2 { font-size: 1.12rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+    .prompt-mark { font-family: 'JetBrains Mono', monospace; color: var(--gem-cyan); }
     .cmd-list { display: grid; gap: 0.85rem; }
     .cmd-label { font-size: 0.78rem; color: var(--muted); margin-bottom: 0.3rem; font-weight: 500; }
     .cmd-row {
@@ -240,7 +204,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
-      background: #08090e;
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 0.78rem 1rem;
@@ -262,23 +226,13 @@
     }
     .copy-btn:hover { border-color: var(--gem-cyan); }
 
-    /* Live Supabase Dashboard */
-    .live-pill {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      padding: 0.22rem 0.6rem;
-      border-radius: 999px;
-      background: rgba(52, 211, 153, 0.12);
-      color: var(--green);
-      border: 1px solid rgba(52, 211, 153, 0.3);
-    }
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
       gap: 1rem;
     }
     .stat-card {
-      background: #08090e;
+      background: var(--bg);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 1.15rem;
@@ -297,7 +251,7 @@
       font-size: 0.84rem;
       margin-top: 3rem;
       padding-top: 1.5rem;
-      border-top: 1px solid rgba(34, 38, 56, 0.7);
+      border-top: 1px solid var(--border);
     }
     footer a { color: var(--gem-cyan); text-decoration: none; }
     footer a:hover { text-decoration: underline; }
@@ -320,11 +274,10 @@
   <main class="wrap">
     <section class="hero">
       <div>
-        <div class="pill">&gt;_ Antigravity &amp; Gemini CLI</div>
-        <h1>Show what you're <span class="grad">building</span> on Discord.</h1>
+        <h1>Show what you're building on Discord.</h1>
         <p class="lead">
-          Live Discord Rich Presence for Antigravity and Gemini CLI — animated pixel-art sprites,
-          live model &amp; effort hover, cumulative session time, and weekly token totals.
+          Discord Rich Presence for Antigravity and Gemini CLI — animated pixel-art sprites,
+          live model, cumulative session time, and weekly token totals.
         </p>
         <div class="cta-row">
           <a class="btn btn-primary" href="https://github.com/IcecreamplayzYT/antigravity-rpc/releases/latest/download/AntigravityRPC.exe">
@@ -341,16 +294,13 @@
 
       <div>
         <div class="discord-shell">
-          <div class="discord-kicker">
-            <span>Playing</span>
-            <span id="preview-hover" style="font-weight:500;text-transform:none;color:#8b94ad;">Cookin Code · Claude Opus 5.5 · Effort: Med</span>
-          </div>
+          <div class="discord-kicker">Playing</div>
           <div class="discord-body">
             <img id="preview-art" class="discord-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
             <div class="discord-meta">
               <div class="discord-title">Antigravity</div>
               <div class="discord-line" id="preview-sub1">Cookin Code</div>
-              <div class="discord-line" style="color:#b5bac1;">Claude Opus 5.5</div>
+              <div class="discord-line" style="color:#b5bac1;">Gemini 4 Hydrogen</div>
               <div class="discord-timer">00:42:18</div>
             </div>
           </div>
@@ -405,7 +355,6 @@
     <section class="panel" id="dashboard">
       <div class="panel-head">
         <h2><span class="prompt-mark">&gt;_</span> Community Dashboard</h2>
-        <span class="live-pill" id="sb-status">● Supabase Live</span>
       </div>
       <div class="stats-grid">
         <div class="stat-card">
@@ -452,7 +401,6 @@
         currentLabel = btn.dataset.label;
         document.getElementById('preview-art').src = `${SPRITE_BASE}/gemini_${state}.gif`;
         document.getElementById('preview-sub1').textContent = currentLabel;
-        document.getElementById('preview-hover').textContent = `${currentLabel} · Claude Opus 5.5 · Effort: Med`;
         cycleIdx = 0;
       });
     });
@@ -475,7 +423,6 @@
         const m = (Number(row.weekly_tokens) / 1e6).toFixed(1).replace(/\.0$/, '');
         document.getElementById('stat-tokens').textContent = `${m}M`;
       } catch {
-        document.getElementById('sb-status').textContent = '● Syncing soon';
         document.getElementById('stat-installs').textContent = '1';
         document.getElementById('stat-hours').textContent = '278h';
         document.getElementById('stat-tokens').textContent = '88.3M';
