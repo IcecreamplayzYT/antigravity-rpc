@@ -521,18 +521,26 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem;
+      gap: 0.6rem;
       width: 100%;
       background: transparent;
       border: none;
       border-radius: 7px;
-      padding: 0.42rem 0.6rem;
+      padding: 0.45rem 0.6rem;
       color: var(--text);
       font-family: 'Inter', system-ui, sans-serif;
       font-size: 0.8rem;
       text-align: left;
       cursor: pointer;
     }
+    .ag-dd-opt-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      min-width: 0;
+    }
+    .ag-dd-opt-left svg, #ag-dd-icon svg { width: 15px; height: 15px; flex-shrink: 0; display: block; }
+    #ag-dd-icon { display: inline-flex; align-items: center; }
     .ag-dd-opt:hover { background: #1f2536; }
     .ag-dd-opt.selected { background: #1a2438; color: var(--cyan); font-weight: 600; }
     .ag-dd-opt span.eff { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--muted); }
@@ -949,28 +957,56 @@
             <div class="ag-prompt-bar">
               <div class="ag-bar-left">
                 <span class="ag-plus-btn" aria-hidden="true">+</span>
+                <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="gemSpark" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#ef4444"/>
+                      <stop offset="35%" stop-color="#f59e0b"/>
+                      <stop offset="68%" stop-color="#10b981"/>
+                      <stop offset="100%" stop-color="#3b82f6"/>
+                    </linearGradient>
+                  </defs>
+                </svg>
                 <div class="ag-dd" id="ag-model-dd">
                   <button type="button" class="ag-dd-btn" id="ag-dd-trigger" aria-haspopup="listbox" aria-expanded="false">
-                    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
-                      <defs>
-                        <linearGradient id="gemSpark" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stop-color="#ef4444"/>
-                          <stop offset="35%" stop-color="#f59e0b"/>
-                          <stop offset="68%" stop-color="#10b981"/>
-                          <stop offset="100%" stop-color="#3b82f6"/>
-                        </linearGradient>
-                      </defs>
-                      <path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/>
-                    </svg>
+                    <span id="ag-dd-icon" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24">
+                        <path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/>
+                      </svg>
+                    </span>
                     <span id="ag-dd-label">Gemini 4 Hydrogen <span class="ag-eff-muted">Med</span></span>
                     <svg class="ag-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0z"/></svg>
                     <svg class="ag-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                   </button>
                   <div class="ag-dd-menu" role="listbox" aria-label="Choose model">
-                    <button type="button" class="ag-dd-opt selected" data-model="Gemini 4 Hydrogen" data-effort="Med"><span>Gemini 4 Hydrogen</span><span class="eff">Med</span></button>
-                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Neon" data-effort="Medium"><span>Gemini 4 Neon</span><span class="eff">Medium</span></button>
-                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Carbon" data-effort="High"><span>Gemini 4 Carbon</span><span class="eff">High</span></button>
-                    <button type="button" class="ag-dd-opt" data-model="Claude Opus 5.5" data-effort="High"><span>Claude Opus 5.5</span><span class="eff">High</span></button>
+                    <button type="button" class="ag-dd-opt selected" data-model="Gemini 4 Hydrogen" data-effort="Med" data-brand="gemini">
+                      <span class="ag-dd-opt-left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <span>Gemini 4 Hydrogen</span>
+                      </span>
+                      <span class="eff">Med</span>
+                    </button>
+                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Neon" data-effort="Medium" data-brand="gemini">
+                      <span class="ag-dd-opt-left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <span>Gemini 4 Neon</span>
+                      </span>
+                      <span class="eff">Medium</span>
+                    </button>
+                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Carbon" data-effort="High" data-brand="gemini">
+                      <span class="ag-dd-opt-left">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>
+                        <span>Gemini 4 Carbon</span>
+                      </span>
+                      <span class="eff">High</span>
+                    </button>
+                    <button type="button" class="ag-dd-opt" data-model="Claude Opus 5.5" data-effort="High" data-brand="claude">
+                      <span class="ag-dd-opt-left">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/></svg>
+                        <span>Claude Opus 5.5</span>
+                      </span>
+                      <span class="eff">High</span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1400,10 +1436,17 @@
       let phase = 'typing'; // 'typing' | 'sending' | 'holding'
       let stepTimer = null;
 
+      const ddIcon = document.getElementById('ag-dd-icon');
+      const GEMINI_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24"><path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/></svg>';
+      const CLAUDE_ICON_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#d97757" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="5.6" y1="5.6" x2="18.4" y2="18.4"/><line x1="18.4" y1="5.6" x2="5.6" y2="18.4"/></svg>';
+
       function setCustomModel(model, effort) {
         currentModelName = model;
         currentEffortName = effort;
         ddLabel.innerHTML = `${escapeHtml(model)} <span class="ag-eff-muted">${escapeHtml(effort)}</span>`;
+        if (ddIcon) {
+          ddIcon.innerHTML = model.toLowerCase().includes('claude') ? CLAUDE_ICON_SVG : GEMINI_ICON_SVG;
+        }
         demoSub2.textContent = model;
         const heroSub2 = document.getElementById('preview-sub2');
         if (heroSub2) heroSub2.textContent = model;
