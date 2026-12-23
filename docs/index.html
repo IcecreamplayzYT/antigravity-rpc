@@ -138,6 +138,7 @@
       image-rendering: pixelated;
       flex-shrink: 0;
       background: #0d1117;
+      transition: opacity 0.16s ease;
     }
     .discord-meta { min-width: 0; flex: 1; }
     .discord-title { font-weight: 700; font-size: 0.98rem; color: #f2f3f5; }
@@ -296,7 +297,7 @@
         <div class="discord-shell">
           <div class="discord-kicker">Playing</div>
           <div class="discord-body">
-            <img id="preview-art" class="discord-art" src="./sprites/gemini_coding.gif" alt="sprite" />
+            <img id="preview-art" class="discord-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
             <div class="discord-meta">
               <div class="discord-title">Antigravity</div>
               <div class="discord-line" id="preview-sub1">Cookin Code</div>
@@ -380,11 +381,13 @@
   <script>
     const SUPABASE_URL = 'https://epophbfakokezttltugg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_-atluB9CS8PiJQEl5FWxpw_zp0Rl4_O';
-    const SPRITE_BASE = './sprites';
+    const SPRITE_BASE = 'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
 
-    // Preload all 8 GIFs so tab switching is instant (0ms delay)
-    ['coding', 'thinking', 'planning', 'searching', 'swarm', 'terminal', 'idle', 'sleeping'].forEach((s) => {
+    // Preload all 8 GitHub GIFs into memory
+    const loadedSprites = new Set(['coding']);
+    ['thinking', 'planning', 'searching', 'swarm', 'terminal', 'idle', 'sleeping'].forEach((s) => {
       const img = new Image();
+      img.onload = () => loadedSprites.add(s);
       img.src = `${SPRITE_BASE}/gemini_${s}.gif`;
     });
 
@@ -397,6 +400,7 @@
 
     let currentLabel = 'Cookin Code';
     let cycleIdx = 0;
+    let activeReqId = 0;
     const cycleSamples = () => [currentLabel, 'Working on antigrav-rpc', '277h 44m total session time', '30M tokens this week'];
 
     document.querySelectorAll('#state-tabs .state-tab').forEach((btn) => {
@@ -405,9 +409,31 @@
         btn.classList.add('active');
         const state = btn.dataset.state;
         currentLabel = btn.dataset.label;
-        document.getElementById('preview-art').src = `${SPRITE_BASE}/gemini_${state}.gif`;
         document.getElementById('preview-sub1').textContent = currentLabel;
         cycleIdx = 0;
+
+        const artEl = document.getElementById('preview-art');
+        const nextUrl = `${SPRITE_BASE}/gemini_${state}.gif`;
+        const reqId = ++activeReqId;
+
+        if (loadedSprites.has(state)) {
+          artEl.style.opacity = '0.25';
+          requestAnimationFrame(() => {
+            if (reqId !== activeReqId) return;
+            artEl.src = nextUrl;
+            artEl.style.opacity = '1';
+          });
+        } else {
+          artEl.style.opacity = '0.4';
+          const loader = new Image();
+          loader.onload = () => {
+            loadedSprites.add(state);
+            if (reqId !== activeReqId) return;
+            artEl.src = nextUrl;
+            artEl.style.opacity = '1';
+          };
+          loader.src = nextUrl;
+        }
       });
     });
 
