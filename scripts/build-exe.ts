@@ -12,6 +12,7 @@ const RELEASE_DIR = path.join(ROOT, 'release');
 const OUT_EXE = path.join(RELEASE_DIR, 'AntigravityRPC.exe');
 const SKILL_MD = path.join(ROOT, '.agents', 'skills', 'gemini-rpc', 'SKILL.md');
 const ICON_ICO = path.join(ROOT, 'assets', 'icon.ico');
+const LOGO_PNG = path.join(ROOT, 'assets', 'logo.png');
 const CS_SRC = path.join(ROOT, 'scripts', 'AntigravityRPC.cs');
 
 async function main() {
@@ -68,6 +69,7 @@ async function main() {
       `/resource:${DIST_BUNDLE},antigravity-rpc.cjs`,
       `/resource:${SKILL_MD},SKILL.md`,
       `/resource:${ICON_ICO},icon.ico`,
+      `/resource:${LOGO_PNG},logo.png`,
       CS_SRC,
     ],
     { stdio: 'inherit' }

@@ -194,7 +194,15 @@ namespace AntigravityRPC
         public TrayPopupForm(TrayAppContext ctx, Icon appIcon)
         {
             _ctx = ctx;
-            try { _brandBmp = appIcon.ToBitmap(); } catch { }
+            try
+            {
+                Assembly asm = Assembly.GetExecutingAssembly();
+                using (Stream s = asm.GetManifestResourceStream("logo.png"))
+                {
+                    if (s != null) _brandBmp = new Bitmap(s);
+                }
+            }
+            catch { }
 
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
@@ -372,12 +380,24 @@ namespace AntigravityRPC
 
             int pad = 14;
 
-            // Brand icon (28x28)
+            // Brand icon (30x30) clipped to rounded square
+            Rectangle logoRect = new Rectangle(pad, 13, 30, 30);
             if (_brandBmp != null)
             {
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.DrawImage(_brandBmp, pad, 14, 28, 28);
-                g.InterpolationMode = InterpolationMode.Default;
+                GraphicsState gs = g.Save();
+                using (GraphicsPath clip = DrawUtil.RoundedRect(logoRect, 7))
+                {
+                    g.SetClip(clip);
+                    g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                    g.PixelOffsetMode = PixelOffsetMode.Half;
+                    g.DrawImage(_brandBmp, logoRect);
+                }
+                g.Restore(gs);
+                using (Pen lp = new Pen(Color.FromArgb(46, 52, 68)))
+                using (GraphicsPath borderPath = DrawUtil.RoundedRect(logoRect, 7))
+                {
+                    g.DrawPath(lp, borderPath);
+                }
             }
 
             // Title + activity subtitle
