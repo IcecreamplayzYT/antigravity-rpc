@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
@@ -38,6 +39,8 @@ namespace AntigravityRPC
 
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
         {
+            // Don't highlight the non-clickable status header
+            if (e.Item.Tag != null && e.Item.Tag.Equals("header")) return;
             Rectangle rect = new Rectangle(6, 2, e.Item.Width - 12, e.Item.Height - 4);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
             if (e.Item.Selected && e.Item.Enabled)
@@ -50,10 +53,18 @@ namespace AntigravityRPC
             }
         }
 
+        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
+        {
+            // Preserve custom ForeColor (e.g. emerald green status / coral exit) without WinForms graying it out
+            e.TextColor = e.Item.ForeColor;
+            base.OnRenderItemText(e);
+        }
+
         protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
         {
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            Rectangle box = new Rectangle(12, (e.Item.Height - 14) / 2, 14, 14);
+            int y = (e.Item.Height - 14) / 2;
+            Rectangle box = new Rectangle(11, y, 14, 14);
             using (SolidBrush bg = new SolidBrush(Color.FromArgb(56, 189, 248)))
             using (GraphicsPath path = RoundedRect(box, 4))
             {
@@ -112,6 +123,9 @@ namespace AntigravityRPC
         private readonly ToolStripMenuItem _showProjectItem;
         private readonly System.Windows.Forms.Timer _watchTimer;
 
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
         private Process _daemonProc;
         private bool _paused;
 
@@ -127,10 +141,10 @@ namespace AntigravityRPC
 
             _statusItem = new ToolStripMenuItem("●  Antigravity  ·  Active")
             {
-                Enabled = false,
+                Tag = "header",
                 Font = boldFont,
                 ForeColor = Color.FromArgb(52, 211, 153),
-                Padding = new Padding(4, 6, 12, 6)
+                Padding = new Padding(2, 5, 14, 5)
             };
 
             _toggleItem = MakeItem("Turn Off RPC", uiFont, OnTogglePause);
@@ -152,6 +166,15 @@ namespace AntigravityRPC
                 Font = uiFont,
                 Padding = new Padding(4, 6, 4, 6),
                 MinimumSize = new Size(220, 0)
+            };
+            _menu.HandleCreated += delegate
+            {
+                try
+                {
+                    int pref = 2; // DWMWCP_ROUND (Windows 11 smooth rounded corners)
+                    DwmSetWindowAttribute(_menu.Handle, 33, ref pref, sizeof(int));
+                }
+                catch { }
             };
 
             _menu.Items.Add(_statusItem);
