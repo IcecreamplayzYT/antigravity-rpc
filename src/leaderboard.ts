@@ -12,12 +12,17 @@ export const LEADERBOARD_API_URL =
 function openBrowserUrl(url: string): void {
   try {
     if (process.platform === 'win32') {
-      // Use rundll32 FileProtocolHandler directly so Windows cmd.exe never truncates '&' query params
-      spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      }).unref();
+      // Single-quoted PowerShell Start-Process never splits on '&' and works reliably on Windows 11
+      const safeUrl = url.replace(/'/g, "''");
+      spawn(
+        'powershell.exe',
+        ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', `Start-Process '${safeUrl}'`],
+        {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        }
+      ).unref();
     } else if (process.platform === 'darwin') {
       spawn('open', [url], { detached: true, stdio: 'ignore' }).unref();
     } else {

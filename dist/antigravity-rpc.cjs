@@ -35299,11 +35299,16 @@ var LEADERBOARD_API_URL = "https://epophbfakokezttltugg.supabase.co/functions/v1
 function openBrowserUrl(url) {
   try {
     if (process.platform === "win32") {
-      (0, import_node_child_process2.spawn)("rundll32.exe", ["url.dll,FileProtocolHandler", url], {
-        detached: true,
-        stdio: "ignore",
-        windowsHide: true
-      }).unref();
+      const safeUrl = url.replace(/'/g, "''");
+      (0, import_node_child_process2.spawn)(
+        "powershell.exe",
+        ["-NoProfile", "-WindowStyle", "Hidden", "-Command", `Start-Process '${safeUrl}'`],
+        {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true
+        }
+      ).unref();
     } else if (process.platform === "darwin") {
       (0, import_node_child_process2.spawn)("open", [url], { detached: true, stdio: "ignore" }).unref();
     } else {

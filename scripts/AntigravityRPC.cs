@@ -564,6 +564,7 @@ namespace AntigravityRPC
         private readonly System.Windows.Forms.Timer _updateTimer;
 
         private Process _daemonProc;
+        private Process _loginProc;
         private bool _paused;
         private bool _checkingUpdate;
 
@@ -816,7 +817,28 @@ namespace AntigravityRPC
 
             ThreadPool.QueueUserWorkItem(delegate
             {
-                Program.RunNodeWait(_bundlePath, "login", 190000);
+                try
+                {
+                    if (_loginProc != null && !_loginProc.HasExited)
+                    {
+                        try { _loginProc.Kill(); } catch { }
+                        _loginProc = null;
+                    }
+                    _loginProc = Program.StartNodeSubcommand(_bundlePath, "login --no-open");
+                    Thread.Sleep(450);
+                    string authUrl =
+                        "https://discord.com/oauth2/authorize" +
+                        "?client_id=1575934186941063168" +
+                        "&response_type=token" +
+                        "&redirect_uri=http%3A%2F%2F127.0.0.1%3A48291%2Fcallback" +
+                        "&scope=identify";
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = authUrl,
+                        UseShellExecute = true
+                    });
+                }
+                catch { }
             });
         }
 
@@ -1103,12 +1125,17 @@ namespace AntigravityRPC
 
         internal static Process StartNodeDaemon(string bundlePath)
         {
+            return StartNodeSubcommand(bundlePath, "daemon");
+        }
+
+        internal static Process StartNodeSubcommand(string bundlePath, string subcommand)
+        {
             try
             {
                 ProcessStartInfo psi = new ProcessStartInfo
                 {
                     FileName = ResolveNodeExe(),
-                    Arguments = "\"" + bundlePath + "\" daemon",
+                    Arguments = "\"" + bundlePath + "\" " + subcommand,
                     CreateNoWindow = true,
                     UseShellExecute = false,
                     WindowStyle = ProcessWindowStyle.Hidden

@@ -8,8 +8,9 @@ export const LEADERBOARD_API_URL = 'https://epophbfakokezttltugg.supabase.co/fun
 function openBrowserUrl(url) {
     try {
         if (process.platform === 'win32') {
-            // Use rundll32 FileProtocolHandler directly so Windows cmd.exe never truncates '&' query params
-            spawn('rundll32.exe', ['url.dll,FileProtocolHandler', url], {
+            // Single-quoted PowerShell Start-Process never splits on '&' and works reliably on Windows 11
+            const safeUrl = url.replace(/'/g, "''");
+            spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', `Start-Process '${safeUrl}'`], {
                 detached: true,
                 stdio: 'ignore',
                 windowsHide: true,
