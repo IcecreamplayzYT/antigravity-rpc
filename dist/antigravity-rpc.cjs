@@ -34989,6 +34989,125 @@ function scanAntigravityHistory(now = Date.now()) {
     latestStepMs
   };
 }
+function classifyPromptText(text) {
+  if (!text) return null;
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (/(^|\s)\/swarm\b/i.test(trimmed) || /\bswarm\b/i.test(trimmed)) {
+    return { state: "swarm", task: "Swarm Mode" };
+  }
+  if (/(^|\s)\/(plan|grill-me)\b/i.test(trimmed)) {
+    return { state: "planning", task: "Scheming" };
+  }
+  return { state: "thinking", task: "Brainstorming" };
+}
+function classifyToolNameFromTranscript(name) {
+  if (!name) return null;
+  if (/swarm|invoke_subagent|define_subagent|manage_subagents|send_message/i.test(name)) {
+    return { state: "swarm", task: "Swarm Mode" };
+  }
+  if (/write|edit|replace|create|patch|multi_edit/i.test(name)) {
+    return { state: "coding", task: "Cookin Code" };
+  }
+  if (/run_command|run_shell|shell|bash|exec|terminal/i.test(name)) {
+    return { state: "terminal", task: "Terminal Wizardry" };
+  }
+  if (/search|grep|find|read|view|list|inspect|fetch/i.test(name)) {
+    return { state: "searching", task: "Digging Around" };
+  }
+  if (/plan|ask_question|update_steps|task_boundary/i.test(name)) {
+    return { state: "planning", task: "Scheming" };
+  }
+  return null;
+}
+function readLiveSessionFromFilesystem(now = Date.now()) {
+  const files = discoverTranscriptFiles();
+  let newestPath = null;
+  let newestMtime = 0;
+  for (const fp of files) {
+    try {
+      const st = import_node_fs3.default.statSync(fp);
+      if (st.mtimeMs > newestMtime) {
+        newestMtime = st.mtimeMs;
+        newestPath = fp;
+      }
+    } catch {
+    }
+  }
+  if (!newestPath || now - newestMtime > 10 * 6e4) return null;
+  try {
+    const stat = import_node_fs3.default.statSync(newestPath);
+    const readSize = Math.min(stat.size, 49152);
+    const fd = import_node_fs3.default.openSync(newestPath, "r");
+    const buf = Buffer.alloc(readSize);
+    import_node_fs3.default.readSync(fd, buf, 0, readSize, stat.size - readSize);
+    import_node_fs3.default.closeSync(fd);
+    const lines = buf.toString("utf8").split("\n").reverse();
+    let model;
+    let effort;
+    let state;
+    let task;
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        const obj = JSON.parse(line);
+        if (!model && typeof obj.content === "string" && obj.content.includes("Model Selection")) {
+          const m = obj.content.match(/Model Selection` from .*? to ([^\n.<]+)/);
+          if (m?.[1]) {
+            const parsed = parseModelIdentifier(m[1].trim());
+            if (parsed.model) model = parsed.model;
+            if (parsed.effort) effort = parsed.effort;
+          }
+        }
+        if (!model && obj.model) {
+          const parsed = parseModelIdentifier(obj.model);
+          if (parsed.model) model = parsed.model;
+          if (parsed.effort) effort = parsed.effort;
+        }
+        if (!state) {
+          const entryTs = obj.created_at ? Date.parse(obj.created_at) : newestMtime;
+          const isRecent = Number.isFinite(entryTs) && now - entryTs < 9e4;
+          if (isRecent) {
+            const toolNames = [];
+            if (obj.tool_name) toolNames.push(obj.tool_name);
+            if (obj.name) toolNames.push(obj.name);
+            if (Array.isArray(obj.tool_calls)) {
+              for (const tc of obj.tool_calls) {
+                if (tc.name) toolNames.push(tc.name);
+                if (tc.function?.name) toolNames.push(tc.function.name);
+              }
+            }
+            for (const tn of toolNames) {
+              const mapped = classifyToolNameFromTranscript(tn);
+              if (mapped) {
+                state = mapped.state;
+                task = mapped.task;
+                break;
+              }
+            }
+            if (!state && typeof obj.content === "string") {
+              if (/"name"\s*:\s*"(swarm|invoke_subagent|define_subagent)"/i.test(line)) {
+                state = "swarm";
+                task = "Swarm Mode";
+              } else if (obj.role === "user" || obj.type === "user_message") {
+                const fromPrompt = classifyPromptText(obj.content);
+                if (fromPrompt) {
+                  state = fromPrompt.state;
+                  task = fromPrompt.task;
+                }
+              }
+            }
+          }
+        }
+        if (model && state) break;
+      } catch {
+      }
+    }
+    return { model, effort, state, task, mtimeMs: newestMtime };
+  } catch {
+    return null;
+  }
+}
 function readLatestModelFromTranscript(transcriptPath) {
   if (!transcriptPath || !import_node_fs3.default.existsSync(transcriptPath)) return {};
   try {
@@ -35028,11 +35147,11 @@ function readLatestModelFromTranscript(transcriptPath) {
 
 // src/hook.ts
 var TOOL_STATE_MAP = [
+  { pattern: /swarm|invoke_subagent|define_subagent|manage_subagents|send_message/i, state: "swarm", label: "Swarm Mode" },
   { pattern: /write|edit|replace|create|patch|multi_edit/i, state: "coding", label: "Cookin Code" },
   { pattern: /run_command|run_shell|shell|bash|exec|terminal/i, state: "terminal", label: "Terminal Wizardry" },
   { pattern: /search|grep|find|read|view|list|inspect|fetch/i, state: "searching", label: "Digging Around" },
-  { pattern: /swarm/i, state: "swarm", label: "Swarm Mode" },
-  { pattern: /plan|ask_question|update_steps/i, state: "planning", label: "Scheming" }
+  { pattern: /plan|ask_question|update_steps|task_boundary/i, state: "planning", label: "Scheming" }
 ];
 function mapToolToActivity(toolName) {
   if (!toolName) return { state: "thinking", label: "Brainstorming" };
@@ -35067,11 +35186,15 @@ function mapHookEventToPatch(client, event, payload) {
       };
     case "PreInvocation":
     case "BeforeAgent":
+    case "UserPromptSubmit": {
+      const promptText = payload.prompt || payload.userMessage || payload.message;
+      const fromPrompt = classifyPromptText(promptText);
       return {
         ...base,
-        state: "thinking",
-        task: "Brainstorming"
+        state: fromPrompt?.state ?? "thinking",
+        task: fromPrompt?.task ?? "Brainstorming"
       };
+    }
     case "PreToolUse":
     case "BeforeTool":
     case "PostToolUse":
@@ -35522,6 +35645,9 @@ async function runDaemon() {
   let retryDelayMs = 2e3;
   let lastPayloadJson = "";
   let lastLeaderboardSyncAt = 0;
+  let lastFullScanAt = 0;
+  let cachedTotalSeconds = 0;
+  let cachedWeeklyTokens = 0;
   const cleanup = async () => {
     if (shuttingDown) return;
     shuttingDown = true;
@@ -35543,27 +35669,35 @@ async function runDaemon() {
   };
   process.on("SIGINT", () => void cleanup());
   process.on("SIGTERM", () => void cleanup());
-  const syncAndPush = async () => {
+  const syncAndPush = async (forceFullScan = false) => {
     if (!client || !connected) return;
     const now = Date.now();
     const currentConfig = loadConfig();
-    const scanned = scanAntigravityHistory(now);
-    saveStats({
-      totalActiveSeconds: scanned.totalActiveSeconds,
-      weeklyTokens: scanned.weeklyTokens,
-      lastTickAt: now
-    });
-    let state = loadState(STATE_FILE);
-    if (scanned.latestModel && (scanned.latestModel !== state.model || scanned.latestEffort && scanned.latestEffort !== state.effort)) {
-      state = {
-        ...state,
-        model: scanned.latestModel,
-        ...scanned.latestEffort ? { effort: scanned.latestEffort } : {}
-      };
-      updateState({
-        model: state.model,
-        effort: state.effort
+    if (forceFullScan || now - lastFullScanAt >= 15e3) {
+      lastFullScanAt = now;
+      const scanned = scanAntigravityHistory(now);
+      cachedTotalSeconds = scanned.totalActiveSeconds;
+      cachedWeeklyTokens = scanned.weeklyTokens;
+      saveStats({
+        totalActiveSeconds: scanned.totalActiveSeconds,
+        weeklyTokens: scanned.weeklyTokens,
+        lastTickAt: now
       });
+    }
+    const live = readLiveSessionFromFilesystem(now);
+    let state = loadState(STATE_FILE);
+    const patch = {};
+    if (live?.model && (live.model !== state.model || live.effort && live.effort !== state.effort)) {
+      patch.model = live.model;
+      if (live.effort) patch.effort = live.effort;
+    }
+    if (live?.state && live.mtimeMs > state.updatedAt + 500) {
+      patch.state = live.state;
+      if (live.task) patch.task = live.task;
+    }
+    if (Object.keys(patch).length > 0) {
+      state = { ...state, ...patch };
+      updateState(patch);
     }
     const cycleSlot = Math.floor(now / 15e3);
     const activity = buildDiscordActivity(
@@ -35571,12 +35705,12 @@ async function runDaemon() {
       currentConfig,
       now,
       cycleSlot,
-      scanned.totalActiveSeconds,
-      scanned.weeklyTokens
+      cachedTotalSeconds,
+      cachedWeeklyTokens
     );
     if (now - lastLeaderboardSyncAt >= 12e4) {
       lastLeaderboardSyncAt = now;
-      void syncLeaderboardStats(scanned.weeklyTokens, scanned.totalActiveSeconds, state);
+      void syncLeaderboardStats(cachedWeeklyTokens, cachedTotalSeconds, state);
     }
     const payloadJson = JSON.stringify(activity);
     if (payloadJson === lastPayloadJson) return;
@@ -35607,9 +35741,10 @@ async function runDaemon() {
           log("Disconnected from Discord RPC");
         });
         await client.login();
+        await syncAndPush(true);
         while (connected && !shuttingDown) {
-          await syncAndPush();
-          await new Promise((r) => setTimeout(r, 15e3));
+          await syncAndPush(false);
+          await new Promise((r) => setTimeout(r, 2e3));
         }
       } catch (err) {
         connected = false;
@@ -35743,7 +35878,7 @@ function installSkillFiles(sourceSkillDir = REPO_SKILL_DIR, targets = [ANTIGRAVI
 
 // src/updater.ts
 var import_node_child_process3 = require("node:child_process");
-var CURRENT_VERSION = "1.5.0";
+var CURRENT_VERSION = "1.5.1";
 var GITHUB_REPO = "IcecreamplayzYT/antigravity-rpc";
 var GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 function normalizeVersion(v) {

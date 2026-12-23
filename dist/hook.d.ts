@@ -8,6 +8,9 @@ export interface HookPayload {
     modelName?: string;
     transcriptPath?: string;
     workspacePaths?: string[];
+    prompt?: string;
+    userMessage?: string;
+    message?: string;
     toolCall?: {
         id?: string;
         name?: string;

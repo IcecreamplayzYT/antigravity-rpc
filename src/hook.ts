@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ActivityState, ClientType, RpcState } from './types.js';
 import { DAEMON_PID_FILE } from './paths.js';
 import { loadConfig, updateState } from './state.js';
-import { parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
+import { classifyPromptText, parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
 import { spawnDaemonDetached } from './spawn.js';
 
 export interface HookPayload {
@@ -18,6 +18,9 @@ export interface HookPayload {
   modelName?: string;
   transcriptPath?: string;
   workspacePaths?: string[];
+  prompt?: string;
+  userMessage?: string;
+  message?: string;
   toolCall?: {
     id?: string;
     name?: string;
@@ -26,11 +29,11 @@ export interface HookPayload {
 }
 
 const TOOL_STATE_MAP: Array<{ pattern: RegExp; state: ActivityState; label: string }> = [
+  { pattern: /swarm|invoke_subagent|define_subagent|manage_subagents|send_message/i, state: 'swarm', label: 'Swarm Mode' },
   { pattern: /write|edit|replace|create|patch|multi_edit/i, state: 'coding', label: 'Cookin Code' },
   { pattern: /run_command|run_shell|shell|bash|exec|terminal/i, state: 'terminal', label: 'Terminal Wizardry' },
   { pattern: /search|grep|find|read|view|list|inspect|fetch/i, state: 'searching', label: 'Digging Around' },
-  { pattern: /swarm/i, state: 'swarm', label: 'Swarm Mode' },
-  { pattern: /plan|ask_question|update_steps/i, state: 'planning', label: 'Scheming' },
+  { pattern: /plan|ask_question|update_steps|task_boundary/i, state: 'planning', label: 'Scheming' },
 ];
 
 export function mapToolToActivity(toolName?: string): { state: ActivityState; label: string } {
@@ -80,11 +83,15 @@ export function mapHookEventToPatch(
       };
     case 'PreInvocation':
     case 'BeforeAgent':
+    case 'UserPromptSubmit': {
+      const promptText = payload.prompt || payload.userMessage || payload.message;
+      const fromPrompt = classifyPromptText(promptText);
       return {
         ...base,
-        state: 'thinking',
-        task: 'Brainstorming',
+        state: fromPrompt?.state ?? 'thinking',
+        task: fromPrompt?.task ?? 'Brainstorming',
       };
+    }
     case 'PreToolUse':
     case 'BeforeTool':
     case 'PostToolUse':

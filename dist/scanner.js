@@ -218,6 +218,152 @@ export function scanAntigravityHistory(now = Date.now()) {
         latestStepMs,
     };
 }
+export function classifyPromptText(text) {
+    if (!text)
+        return null;
+    const trimmed = text.trim();
+    if (!trimmed)
+        return null;
+    if (/(^|\s)\/swarm\b/i.test(trimmed) || /\bswarm\b/i.test(trimmed)) {
+        return { state: 'swarm', task: 'Swarm Mode' };
+    }
+    if (/(^|\s)\/(plan|grill-me)\b/i.test(trimmed)) {
+        return { state: 'planning', task: 'Scheming' };
+    }
+    return { state: 'thinking', task: 'Brainstorming' };
+}
+function classifyToolNameFromTranscript(name) {
+    if (!name)
+        return null;
+    if (/swarm|invoke_subagent|define_subagent|manage_subagents|send_message/i.test(name)) {
+        return { state: 'swarm', task: 'Swarm Mode' };
+    }
+    if (/write|edit|replace|create|patch|multi_edit/i.test(name)) {
+        return { state: 'coding', task: 'Cookin Code' };
+    }
+    if (/run_command|run_shell|shell|bash|exec|terminal/i.test(name)) {
+        return { state: 'terminal', task: 'Terminal Wizardry' };
+    }
+    if (/search|grep|find|read|view|list|inspect|fetch/i.test(name)) {
+        return { state: 'searching', task: 'Digging Around' };
+    }
+    if (/plan|ask_question|update_steps|task_boundary/i.test(name)) {
+        return { state: 'planning', task: 'Scheming' };
+    }
+    return null;
+}
+/**
+ * Fast (<2ms) local filesystem reader: inspects only the single most recently
+ * modified Antigravity transcript tail to detect model switches, swarms, and
+ * prompt-driven state changes without waiting for full history rescans.
+ */
+export function readLiveSessionFromFilesystem(now = Date.now()) {
+    const files = discoverTranscriptFiles();
+    let newestPath = null;
+    let newestMtime = 0;
+    for (const fp of files) {
+        try {
+            const st = fs.statSync(fp);
+            if (st.mtimeMs > newestMtime) {
+                newestMtime = st.mtimeMs;
+                newestPath = fp;
+            }
+        }
+        catch {
+            // ignore
+        }
+    }
+    if (!newestPath || now - newestMtime > 10 * 60_000)
+        return null;
+    try {
+        const stat = fs.statSync(newestPath);
+        const readSize = Math.min(stat.size, 49_152);
+        const fd = fs.openSync(newestPath, 'r');
+        const buf = Buffer.alloc(readSize);
+        fs.readSync(fd, buf, 0, readSize, stat.size - readSize);
+        fs.closeSync(fd);
+        const lines = buf.toString('utf8').split('\n').reverse();
+        let model;
+        let effort;
+        let state;
+        let task;
+        for (const line of lines) {
+            if (!line.trim())
+                continue;
+            try {
+                const obj = JSON.parse(line);
+                if (!model && typeof obj.content === 'string' && obj.content.includes('Model Selection')) {
+                    const m = obj.content.match(/Model Selection` from .*? to ([^\n.<]+)/);
+                    if (m?.[1]) {
+                        const parsed = parseModelIdentifier(m[1].trim());
+                        if (parsed.model)
+                            model = parsed.model;
+                        if (parsed.effort)
+                            effort = parsed.effort;
+                    }
+                }
+                if (!model && obj.model) {
+                    const parsed = parseModelIdentifier(obj.model);
+                    if (parsed.model)
+                        model = parsed.model;
+                    if (parsed.effort)
+                        effort = parsed.effort;
+                }
+                if (!state) {
+                    const entryTs = obj.created_at ? Date.parse(obj.created_at) : newestMtime;
+                    const isRecent = Number.isFinite(entryTs) && now - entryTs < 90_000;
+                    if (isRecent) {
+                        // Check explicit tool calls (including swarm & invoke_subagent)
+                        const toolNames = [];
+                        if (obj.tool_name)
+                            toolNames.push(obj.tool_name);
+                        if (obj.name)
+                            toolNames.push(obj.name);
+                        if (Array.isArray(obj.tool_calls)) {
+                            for (const tc of obj.tool_calls) {
+                                if (tc.name)
+                                    toolNames.push(tc.name);
+                                if (tc.function?.name)
+                                    toolNames.push(tc.function.name);
+                            }
+                        }
+                        for (const tn of toolNames) {
+                            const mapped = classifyToolNameFromTranscript(tn);
+                            if (mapped) {
+                                state = mapped.state;
+                                task = mapped.task;
+                                break;
+                            }
+                        }
+                        // Check raw line for swarm / subagent invocations or user prompt commands
+                        if (!state && typeof obj.content === 'string') {
+                            if (/"name"\s*:\s*"(swarm|invoke_subagent|define_subagent)"/i.test(line)) {
+                                state = 'swarm';
+                                task = 'Swarm Mode';
+                            }
+                            else if (obj.role === 'user' || obj.type === 'user_message') {
+                                const fromPrompt = classifyPromptText(obj.content);
+                                if (fromPrompt) {
+                                    state = fromPrompt.state;
+                                    task = fromPrompt.task;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (model && state)
+                    break;
+            }
+            catch {
+                // Ignore partial first line
+            }
+        }
+        return { model, effort, state, task, mtimeMs: newestMtime };
+    }
+    catch {
+        return null;
+    }
+}
 /** Reads just the tail of a single transcript.jsonl for fast hook model lookup. */
 export function readLatestModelFromTranscript(transcriptPath) {
     if (!transcriptPath || !fs.existsSync(transcriptPath))

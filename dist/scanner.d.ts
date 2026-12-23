@@ -1,4 +1,4 @@
-import { EffortLevel } from './types.js';
+import { ActivityState, EffortLevel } from './types.js';
 export interface ScannedMetrics {
     totalActiveSeconds: number;
     weeklyTokens: number;
@@ -15,6 +15,23 @@ export declare function parseModelIdentifier(raw?: string): {
     effort?: EffortLevel;
 };
 export declare function scanAntigravityHistory(now?: number): ScannedMetrics;
+export interface LiveTranscriptSnapshot {
+    model?: string;
+    effort?: EffortLevel;
+    state?: ActivityState;
+    task?: string;
+    mtimeMs: number;
+}
+export declare function classifyPromptText(text?: string): {
+    state: ActivityState;
+    task: string;
+} | null;
+/**
+ * Fast (<2ms) local filesystem reader: inspects only the single most recently
+ * modified Antigravity transcript tail to detect model switches, swarms, and
+ * prompt-driven state changes without waiting for full history rescans.
+ */
+export declare function readLiveSessionFromFilesystem(now?: number): LiveTranscriptSnapshot | null;
 /** Reads just the tail of a single transcript.jsonl for fast hook model lookup. */
 export declare function readLatestModelFromTranscript(transcriptPath?: string): {
     model?: string;

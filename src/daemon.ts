@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Client } from '@xhayper/discord-rpc';
 import { DAEMON_LOG_FILE, DAEMON_PID_FILE, STATE_DIR, STATE_FILE } from './paths.js';
 import { buildDiscordActivity, loadConfig, loadState, saveStats, updateState } from './state.js';
-import { scanAntigravityHistory } from './scanner.js';
+import { readLiveSessionFromFilesystem, scanAntigravityHistory } from './scanner.js';
 import { syncLeaderboardStats } from './leaderboard.js';
 
 function log(message: string): void {
@@ -44,6 +44,9 @@ export async function runDaemon(): Promise<void> {
   let retryDelayMs = 2000;
   let lastPayloadJson = '';
   let lastLeaderboardSyncAt = 0;
+  let lastFullScanAt = 0;
+  let cachedTotalSeconds = 0;
+  let cachedWeeklyTokens = 0;
 
   const cleanup = async () => {
     if (shuttingDown) return;
@@ -70,34 +73,42 @@ export async function runDaemon(): Promise<void> {
   process.on('SIGINT', () => void cleanup());
   process.on('SIGTERM', () => void cleanup());
 
-  const syncAndPush = async () => {
+  const syncAndPush = async (forceFullScan = false) => {
     if (!client || !connected) return;
     const now = Date.now();
     const currentConfig = loadConfig();
-    const scanned = scanAntigravityHistory(now);
-    saveStats({
-      totalActiveSeconds: scanned.totalActiveSeconds,
-      weeklyTokens: scanned.weeklyTokens,
-      lastTickAt: now,
-    });
 
-    let state = loadState(STATE_FILE);
-    // Sync live model & effort from latest transcript whenever user switches models
-    if (
-      scanned.latestModel &&
-      (scanned.latestModel !== state.model ||
-        (scanned.latestEffort && scanned.latestEffort !== state.effort))
-    ) {
-      state = {
-        ...state,
-        model: scanned.latestModel,
-        ...(scanned.latestEffort ? { effort: scanned.latestEffort } : {}),
-      };
-      // Persist model without resetting updatedAt idle timer
-      updateState({
-        model: state.model,
-        effort: state.effort,
+    // Full multi-file scan every 15s; ultra-fast (<2ms) tail check every 2s for instant model & swarm switches
+    if (forceFullScan || now - lastFullScanAt >= 15_000) {
+      lastFullScanAt = now;
+      const scanned = scanAntigravityHistory(now);
+      cachedTotalSeconds = scanned.totalActiveSeconds;
+      cachedWeeklyTokens = scanned.weeklyTokens;
+      saveStats({
+        totalActiveSeconds: scanned.totalActiveSeconds,
+        weeklyTokens: scanned.weeklyTokens,
+        lastTickAt: now,
       });
+    }
+
+    const live = readLiveSessionFromFilesystem(now);
+    let state = loadState(STATE_FILE);
+    const patch: Partial<typeof state> = {};
+
+    if (live?.model && (live.model !== state.model || (live.effort && live.effort !== state.effort))) {
+      patch.model = live.model;
+      if (live.effort) patch.effort = live.effort;
+    }
+
+    // If transcript shows a newer swarm/coding/prompt state than state.json, sync immediately
+    if (live?.state && live.mtimeMs > state.updatedAt + 500) {
+      patch.state = live.state;
+      if (live.task) patch.task = live.task;
+    }
+
+    if (Object.keys(patch).length > 0) {
+      state = { ...state, ...patch };
+      updateState(patch);
     }
 
     const cycleSlot = Math.floor(now / 15_000);
@@ -106,13 +117,13 @@ export async function runDaemon(): Promise<void> {
       currentConfig,
       now,
       cycleSlot,
-      scanned.totalActiveSeconds,
-      scanned.weeklyTokens
+      cachedTotalSeconds,
+      cachedWeeklyTokens
     );
 
     if (now - lastLeaderboardSyncAt >= 120_000) {
       lastLeaderboardSyncAt = now;
-      void syncLeaderboardStats(scanned.weeklyTokens, scanned.totalActiveSeconds, state);
+      void syncLeaderboardStats(cachedWeeklyTokens, cachedTotalSeconds, state);
     }
 
     const payloadJson = JSON.stringify(activity);
@@ -147,10 +158,11 @@ export async function runDaemon(): Promise<void> {
         });
 
         await client.login();
-        // Tick every 15s to rotate Subtitle 1 across Task -> Total Session Time -> Weekly Usage
+        await syncAndPush(true);
+        // Fast 2s tick for instant model switches & swarm detection; full scan & subtitle rotation every 15s
         while (connected && !shuttingDown) {
-          await syncAndPush();
-          await new Promise((r) => setTimeout(r, 15_000));
+          await syncAndPush(false);
+          await new Promise((r) => setTimeout(r, 2_000));
         }
       } catch (err) {
         connected = false;

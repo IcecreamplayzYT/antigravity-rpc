@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#08090e" />
   <title>antigrav-rpc - Discord Rich Presence for Antigravity &amp; Gemini CLI</title>
   <meta name="description" content="Discord Rich Presence for Antigravity and Gemini CLI with live model, animated sprites, cumulative session time, and weekly token stats." />
   <meta property="og:type" content="website" />
@@ -39,7 +40,14 @@
       --discord-btn: #4e5058;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; color-scheme: dark; }
+    section { scroll-margin-top: 84px; }
+    button, a, select, textarea, input { touch-action: manipulation; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+    }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background: var(--bg);
@@ -128,13 +136,12 @@
       font-size: clamp(2.25rem, 4.4vw, 3.25rem);
       font-weight: 800;
       letter-spacing: -0.035em;
-      line-height: 1.1;
+      line-height: 1.15;
+      text-wrap: balance;
       margin-bottom: 1.1rem;
     }
     .ink-highlight {
       color: var(--cyan);
-      border-bottom: 3px solid var(--blue);
-      padding-bottom: 2px;
     }
     .lead {
       color: var(--muted);
@@ -314,12 +321,41 @@
     .proj-toggle {
       display: inline-flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.5rem;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.74rem;
       color: var(--cyan);
       cursor: pointer;
       user-select: none;
+    }
+    .proj-toggle input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 5px;
+      border: 1px solid var(--border-hi);
+      background: var(--bg);
+      cursor: pointer;
+      display: inline-grid;
+      place-content: center;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .proj-toggle input[type="checkbox"]::after {
+      content: '';
+      width: 9px;
+      height: 9px;
+      transform: scale(0);
+      transition: transform 0.1s ease;
+      background: #08090e;
+      clip-path: polygon(14% 48%, 0 62%, 42% 100%, 100% 22%, 85% 10%, 40% 72%);
+    }
+    .proj-toggle input[type="checkbox"]:checked {
+      background: var(--cyan);
+      border-color: var(--cyan);
+    }
+    .proj-toggle input[type="checkbox"]:checked::after {
+      transform: scale(1);
     }
 
     /* Sections */
@@ -340,33 +376,231 @@
     }
     .sec-lead { color: var(--muted); font-size: 0.96rem; margin-bottom: 1.75rem; max-width: 620px; }
 
-    /* Sprite Strip Grid */
-    .sprite-grid {
+    /* Auto-typing Looping Antigravity Prompt Demo + Discord Widget */
+    .ag-composer-wrap {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-      gap: 0.85rem;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 1.35rem;
+      align-items: stretch;
     }
-    .sprite-tile {
+    @media (max-width: 860px) { .ag-composer-wrap { grid-template-columns: 1fr; } }
+    .ag-prompt-box {
+      background: #12141b;
+      border: 1px solid #282c3a;
+      border-radius: 20px;
+      padding: 1.05rem 1.2rem 0.9rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.85rem;
+      position: relative;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+    }
+    .ag-prompt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+    .ag-loop-ctrl {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      background: #1a1d27;
+      border: 1px solid #282c3a;
+      color: var(--text);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .ag-loop-ctrl:hover { border-color: var(--cyan); color: var(--cyan); }
+    .ag-type-stage {
+      min-height: 62px;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 1rem;
+      line-height: 1.5;
+      color: var(--text);
+      display: flex;
+      align-items: flex-start;
+      padding: 0.15rem 0;
+    }
+    .ag-placeholder-dim { color: #767d92; }
+    .ag-caret {
+      display: inline-block;
+      width: 2px;
+      height: 1.15em;
+      background: var(--cyan);
+      margin-left: 2px;
+      vertical-align: -2px;
+      animation: agBlink 0.9s steps(1) infinite;
+    }
+    @keyframes agBlink { 50% { opacity: 0; } }
+    .ag-step-dots {
+      display: flex;
+      gap: 0.35rem;
+      align-items: center;
+    }
+    .ag-step-dot {
+      height: 3px;
+      flex: 1;
+      border-radius: 999px;
+      background: #222634;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .ag-step-dot.active { background: var(--cyan); }
+    .ag-step-dot:hover { background: var(--border-hi); }
+    .ag-prompt-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-top: 0.2rem;
+    }
+    .ag-bar-left, .ag-bar-right {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+    .ag-plus-btn {
+      width: 24px;
+      height: 24px;
+      color: #8b94ad;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.15rem;
+      line-height: 1;
+    }
+    /* Custom Flat Dark Dropdown matching Antigravity composer */
+    .ag-dd { position: relative; }
+    .ag-dd-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 0.25rem 0.45rem;
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+    .ag-dd-btn:hover, .ag-dd.open .ag-dd-btn { background: #1a1e2b; border-color: #2b3145; }
+    .ag-dd-btn .ag-eff-muted { color: #7e869c; font-weight: 400; }
+    .ag-dd-btn .ag-gauge { width: 15px; height: 15px; color: #eab308; flex-shrink: 0; }
+    .ag-dd-btn .ag-chev { width: 13px; height: 13px; color: #7e869c; flex-shrink: 0; }
+    .ag-dd-menu {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 6px);
+      min-width: 225px;
+      background: #13161f;
+      border: 1px solid #303850;
+      border-radius: 10px;
+      padding: 4px;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 30;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+    .ag-dd.open .ag-dd-menu { display: flex; }
+    .ag-dd-opt {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-radius: 7px;
+      padding: 0.42rem 0.6rem;
+      color: var(--text);
+      font-family: 'Inter', system-ui, sans-serif;
+      font-size: 0.8rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .ag-dd-opt:hover { background: #1f2536; }
+    .ag-dd-opt.selected { background: #1a2438; color: var(--cyan); font-weight: 600; }
+    .ag-dd-opt span.eff { font-family: 'JetBrains Mono', monospace; font-size: 0.7rem; color: var(--muted); }
+    .ag-util-icon {
+      width: 26px;
+      height: 26px;
+      color: #7c8499;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ag-util-icon svg { width: 15px; height: 15px; }
+    .ag-voice-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #0b0d13;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .ag-voice-btn svg { width: 15px; height: 15px; }
+    .ag-send-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      border: none;
+      background: #252834;
+      color: #ef4444;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background-color 0.12s ease;
+    }
+    .ag-send-btn.sending { background: #e14b5a; color: #fff; transform: scale(0.92); }
+    .ag-send-btn .stop-sq {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: #ef4444;
+      display: block;
+    }
+    .ag-send-btn.sending .stop-sq { display: none; }
+    .ag-send-btn .send-arr { display: none; width: 14px; height: 14px; }
+    .ag-send-btn.sending .send-arr { display: block; }
+    .ag-demo-widget {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 0.8rem 0.6rem;
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.12s ease, transform 0.1s ease;
+      border-radius: 16px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
     }
-    .sprite-tile:hover { border-color: var(--cyan); transform: translateY(-2px); }
-    .sprite-tile img {
-      width: 68px;
-      height: 68px;
-      border-radius: 14px;
-      image-rendering: pixelated;
-      display: block;
-      margin: 0 auto 0.5rem;
-      background: #0d1117;
+    .ag-demo-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.74rem;
+      color: var(--muted);
+      padding: 0 0.15rem;
     }
-    .sprite-tile strong { display: block; font-size: 0.82rem; font-family: 'JetBrains Mono', monospace; }
-    .sprite-tile span { font-size: 0.72rem; color: var(--muted); }
+    .ag-demo-delta { color: var(--green); }
 
     /* Install Tabs */
     .install-shell {
@@ -407,33 +641,58 @@
     .install-pane.active { display: block; }
     .pane-desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
 
-    /* Features Grid */
-    .feat-grid {
+    /* Features Hairline Matrix (Vercel-style clean grid, zero generic SaaS cards) */
+    .feat-matrix {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 1rem;
-    }
-    .feat-card {
-      background: var(--surface);
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      background: var(--border);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 1.35rem;
+      overflow: hidden;
     }
-    .feat-icon {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
+    @media (max-width: 720px) { .feat-matrix { grid-template-columns: 1fr; } }
+    .feat-cell {
+      background: var(--bg);
+      padding: 1.5rem 1.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      transition: background-color 0.12s ease;
+    }
+    .feat-cell:hover { background: var(--surface); }
+    .feat-head {
       display: flex;
       align-items: center;
-      justify-content: center;
-      color: var(--cyan);
-      margin-bottom: 0.85rem;
+      gap: 0.6rem;
+      color: var(--text);
     }
-    .feat-icon svg { width: 18px; height: 18px; }
-    .feat-card h3 { font-size: 0.98rem; font-weight: 700; margin-bottom: 0.35rem; }
-    .feat-card p { font-size: 0.86rem; color: var(--muted); }
+    .feat-head svg {
+      width: 17px;
+      height: 17px;
+      color: var(--cyan);
+      flex-shrink: 0;
+    }
+    .feat-head h3 {
+      font-size: 0.98rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .feat-cell p {
+      font-size: 0.87rem;
+      color: var(--muted);
+      line-height: 1.55;
+      max-width: 46ch;
+    }
+    .feat-cell code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      background: var(--surface-2);
+      padding: 0.1rem 0.35rem;
+      border-radius: 5px;
+      white-space: nowrap;
+    }
 
     /* How it works (3 pieces) */
     .how-grid {
@@ -581,7 +840,7 @@
       <a class="sn-brand" href="./">
         <img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/main/assets/logo.svg" alt="" />
         <span>antigrav-rpc</span>
-        <span class="sn-ver">v1.5.0</span>
+        <span class="sn-ver">v1.5.1</span>
       </a>
       <div class="sn-links">
         <a href="#states">states</a>
@@ -634,11 +893,11 @@
         <div class="dcard">
           <div class="dcard-hdr">Playing</div>
           <div class="dcard-row">
-            <img id="preview-art" class="dcard-art" src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
+            <img id="preview-art" class="dcard-art" width="86" height="86" src="https://cdn.jsdelivr.net/gh/IcecreamplayzYT/antigravity-rpc@v1.3.0/assets/sprites/gemini_coding.gif" alt="sprite" />
             <div class="dcard-meta">
               <div class="dcard-name">Antigravity</div>
               <div class="dcard-line" id="preview-sub1">Cookin Code</div>
-              <div class="dcard-line dim">Gemini 4 Hydrogen</div>
+              <div class="dcard-line dim" id="preview-sub2">Gemini 4 Hydrogen</div>
               <div class="dcard-time" id="preview-timer">00:42:18 elapsed</div>
             </div>
           </div>
@@ -667,18 +926,92 @@
     </header>
 
     <section id="states">
-      <span class="kicker">8 live sprites</span>
+      <span class="kicker">live walkthrough</span>
       <h2>animated pixel art for every phase.</h2>
-      <p class="sec-lead">Click any state below to preview it live on the Discord card above. Built around the official Gemini CLI pixel arrow.</p>
-      <div class="sprite-grid" id="sprite-gallery">
-        <div class="sprite-tile" data-state="coding"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_coding.gif" alt="coding" /><strong>coding</strong><span>Cookin Code</span></div>
-        <div class="sprite-tile" data-state="thinking"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_thinking.gif" alt="thinking" /><strong>thinking</strong><span>Brainstorming</span></div>
-        <div class="sprite-tile" data-state="planning"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_planning.gif" alt="planning" /><strong>planning</strong><span>Scheming</span></div>
-        <div class="sprite-tile" data-state="searching"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_searching.gif" alt="searching" /><strong>searching</strong><span>Digging Around</span></div>
-        <div class="sprite-tile" data-state="swarm"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_swarm.gif" alt="swarm" /><strong>swarm</strong><span>Swarm Mode</span></div>
-        <div class="sprite-tile" data-state="terminal"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_terminal.gif" alt="running" /><strong>running</strong><span>Terminal Wizardry</span></div>
-        <div class="sprite-tile" data-state="idle"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_idle.gif" alt="idle" /><strong>idle</strong><span>Chillin</span></div>
-        <div class="sprite-tile" data-state="sleeping"><img src="https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites/gemini_sleeping.gif" alt="sleeping" /><strong>sleeping</strong><span>Catching Zzzs</span></div>
+      <p class="sec-lead">Watch how your Discord card reacts automatically as you prompt, switch models, run swarms, and ship code in Antigravity.</p>
+
+      <div class="ag-composer-wrap">
+        <div class="ag-prompt-box" aria-label="Looping Antigravity prompt walkthrough">
+          <div class="ag-prompt-top">
+            <span id="ag-step-label">step 1 / 6 · /swarm</span>
+            <button type="button" class="ag-loop-ctrl" id="ag-loop-toggle" aria-label="Pause walkthrough">pause</button>
+          </div>
+
+          <div class="ag-type-stage" aria-live="polite">
+            <span><span id="ag-typed-text"></span><span class="ag-caret" aria-hidden="true"></span></span>
+          </div>
+
+          <div>
+            <div class="ag-step-dots" id="ag-step-dots" style="margin-bottom:0.7rem;" aria-label="Walkthrough phases">
+              <button type="button" class="ag-step-dot active" data-step="0" aria-label="Swarm phase"></button>
+              <button type="button" class="ag-step-dot" data-step="1" aria-label="Coding phase"></button>
+              <button type="button" class="ag-step-dot" data-step="2" aria-label="Planning phase"></button>
+              <button type="button" class="ag-step-dot" data-step="3" aria-label="Terminal phase"></button>
+              <button type="button" class="ag-step-dot" data-step="4" aria-label="Searching phase"></button>
+              <button type="button" class="ag-step-dot" data-step="5" aria-label="Idle and sleeping phase"></button>
+            </div>
+
+            <div class="ag-prompt-bar">
+              <div class="ag-bar-left">
+                <span class="ag-plus-btn" aria-hidden="true">+</span>
+                <div class="ag-dd" id="ag-model-dd">
+                  <button type="button" class="ag-dd-btn" id="ag-dd-trigger" aria-haspopup="listbox" aria-expanded="false">
+                    <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true">
+                      <defs>
+                        <linearGradient id="gemSpark" x1="0" y1="0" x2="1" y2="1">
+                          <stop offset="0%" stop-color="#ef4444"/>
+                          <stop offset="35%" stop-color="#f59e0b"/>
+                          <stop offset="68%" stop-color="#10b981"/>
+                          <stop offset="100%" stop-color="#3b82f6"/>
+                        </linearGradient>
+                      </defs>
+                      <path fill="url(#gemSpark)" d="M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6L12 2z"/>
+                    </svg>
+                    <span id="ag-dd-label">Gemini 4 Hydrogen <span class="ag-eff-muted">Med</span></span>
+                    <svg class="ag-gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 14l4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0z"/></svg>
+                    <svg class="ag-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                  <div class="ag-dd-menu" role="listbox" aria-label="Choose model">
+                    <button type="button" class="ag-dd-opt selected" data-model="Gemini 4 Hydrogen" data-effort="Med"><span>Gemini 4 Hydrogen</span><span class="eff">Med</span></button>
+                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Neon" data-effort="Medium"><span>Gemini 4 Neon</span><span class="eff">Medium</span></button>
+                    <button type="button" class="ag-dd-opt" data-model="Gemini 4 Carbon" data-effort="High"><span>Gemini 4 Carbon</span><span class="eff">High</span></button>
+                    <button type="button" class="ag-dd-opt" data-model="Claude Opus 5.5" data-effort="High"><span>Claude Opus 5.5</span><span class="eff">High</span></button>
+                  </div>
+                </div>
+              </div>
+              <div class="ag-bar-right">
+                <span class="ag-util-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+                <span class="ag-util-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8" stroke-dasharray="36 14"/></svg></span>
+                <span class="ag-util-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span>
+                <span class="ag-voice-btn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="6" y1="10" x2="6" y2="14"/><line x1="10" y1="6" x2="10" y2="18"/><line x1="14" y1="9" x2="14" y2="15"/><path d="M18 4l.8 2.2L21 7l-2.2.8L18 10l-.8-2.2L15 7l2.2-.8z" fill="currentColor" stroke="none"/></svg></span>
+                <button type="button" class="ag-send-btn" id="ag-send-btn" aria-label="Next walkthrough step">
+                  <span class="stop-sq" aria-hidden="true"></span>
+                  <svg class="send-arr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ag-demo-widget" aria-live="polite">
+          <div class="dcard">
+            <div class="dcard-hdr">Playing</div>
+            <div class="dcard-row">
+              <img id="demo-art" class="dcard-art" width="86" height="86" src="https://cdn.jsdelivr.net/gh/IcecreamplayzYT/antigravity-rpc@v1.3.0/assets/sprites/gemini_swarm.gif" alt="Active phase sprite" />
+              <div class="dcard-meta">
+                <div class="dcard-name">Antigravity</div>
+                <div class="dcard-line" id="demo-sub1">Swarm Mode</div>
+                <div class="dcard-line dim" id="demo-sub2">Gemini 4 Hydrogen</div>
+                <div class="dcard-time" id="demo-timer">00:42:18 elapsed</div>
+              </div>
+            </div>
+            <a class="dcard-btn" href="#install">Install antigrav-rpc</a>
+          </div>
+          <div class="ag-demo-footer">
+            <span id="demo-tokens">88.30M tokens this week</span>
+            <span class="ag-demo-delta" id="demo-delta">live loop</span>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -756,53 +1089,53 @@
       <h2>built for antigravity &amp; gemini cli.</h2>
       <p class="sec-lead">Everything you want on your Discord card without getting in your way.</p>
 
-      <div class="feat-grid">
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      <div class="feat-matrix">
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <h3>Dark Tray App &amp; Auto-Updates</h3>
           </div>
-          <h3>dark tray app + auto-updates</h3>
-          <p>Runs quietly in your Windows tray. Turn RPC off or on, toggle project visibility, join the Discord leaderboard, and auto-update in the background.</p>
+          <p>Runs quietly in your Windows tray. Toggle RPC or project visibility, join the Discord leaderboard, and stay updated automatically.</p>
         </div>
 
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <h3>Cumulative Session Time</h3>
           </div>
-          <h3>cumulative session time</h3>
-          <p>Reads your local conversation transcripts to show total hours spent across every chat, plus live elapsed timer.</p>
+          <p>Reads your local conversation transcripts to show lifetime hours across every chat alongside your live elapsed timer.</p>
         </div>
 
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+            <h3>Weekly Token Totals</h3>
           </div>
-          <h3>weekly token totals</h3>
-          <p>Sums input, output, and cache tokens over the last 7 days from local logs and rotates them onto your card.</p>
+          <p>Sums input, output, and cache tokens over the last 7 days from local logs and rotates them onto your Discord card.</p>
         </div>
 
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+            <h3>2-Second Model &amp; Swarm Sync</h3>
           </div>
-          <h3>live model &amp; effort sync</h3>
-          <p>Automatically picks up model switches (Gemini 4 Hydrogen, Carbon, Claude Opus 5.5) and effort level on hover.</p>
+          <p>Watches local transcripts directly so model switches (Gemini 4 Hydrogen, Neon, Claude Opus 5.5) and <code>/swarm</code> runs appear almost instantly.</p>
         </div>
 
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <h3>Project Privacy Toggle</h3>
           </div>
-          <h3>project privacy toggle</h3>
           <p>Show or hide your current workspace name anytime from the tray menu or with <code>antigrav-rpc config --no-show-project</code>.</p>
         </div>
 
-        <div class="feat-card">
-          <div class="feat-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <div class="feat-cell">
+          <div class="feat-head">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+            <h3>Non-Blocking Hooks &amp; Skill</h3>
           </div>
-          <h3>non-blocking hooks + skill</h3>
-          <p>Uses non-blocking lifecycle hooks and an Agent Skill so tool execution is never blocked even if Discord is closed.</p>
+          <p>Uses non-blocking lifecycle hooks plus direct filesystem scanning so agent tools are never delayed even if Discord is closed.</p>
         </div>
       </div>
     </section>
@@ -895,7 +1228,7 @@
   <script>
     const SUPABASE_URL = 'https://epophbfakokezttltugg.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_-atluB9CS8PiJQEl5FWxpw_zp0Rl4_O';
-    const SPRITE_BASE = 'https://raw.githubusercontent.com/IcecreamplayzYT/antigravity-rpc/v1.3.0/assets/sprites';
+    const SPRITE_BASE = 'https://cdn.jsdelivr.net/gh/IcecreamplayzYT/antigravity-rpc@v1.3.0/assets/sprites';
 
     // Detect OS for hero primary button label
     (function detectOS() {
@@ -948,11 +1281,19 @@
     let cycleIdx = 0;
     let activeReqId = 0;
 
+    let simWeeklyTokens = 88300000;
+    let currentModelName = 'Gemini 4 Hydrogen';
+    let currentEffortName = 'Med';
+
+    function formatSimM(n) {
+      return (n / 1e6).toFixed(2) + 'M';
+    }
+
     function getCycleLines() {
       const showProj = document.getElementById('toggle-project').checked;
       const lines = [currentLabel];
       if (showProj) lines.push('Working on antigrav-rpc');
-      lines.push('278h total session time', '30M tokens this week');
+      lines.push('278h total session time', `${(simWeeklyTokens / 1e6).toFixed(1).replace(/\.0$/, '')}M tokens this week`);
       return lines;
     }
 
@@ -990,14 +1331,210 @@
       }
     }
 
+    // Premade looping typing tutorial + custom dropdown + live Discord widget
+    (function runLoopingWalkthrough() {
+      const typedEl = document.getElementById('ag-typed-text');
+      const stepLbl = document.getElementById('ag-step-label');
+      const toggleBtn = document.getElementById('ag-loop-toggle');
+      const sendBtn = document.getElementById('ag-send-btn');
+      const dots = Array.from(document.querySelectorAll('#ag-step-dots .ag-step-dot'));
+
+      const dd = document.getElementById('ag-model-dd');
+      const ddTrigger = document.getElementById('ag-dd-trigger');
+      const ddLabel = document.getElementById('ag-dd-label');
+      const ddOpts = Array.from(dd.querySelectorAll('.ag-dd-opt'));
+
+      const demoArt = document.getElementById('demo-art');
+      const demoSub1 = document.getElementById('demo-sub1');
+      const demoSub2 = document.getElementById('demo-sub2');
+      const demoTokens = document.getElementById('demo-tokens');
+      const demoDelta = document.getElementById('demo-delta');
+
+      const scenes = [
+        {
+          tag: '/swarm',
+          prompt: '/swarm refactor auth middleware and write unit tests',
+          state: 'swarm',
+          label: 'Swarm Mode',
+          model: 'Gemini 4 Hydrogen',
+          effort: 'Med',
+          tokens: 48500
+        },
+        {
+          tag: 'coding',
+          prompt: 'fix the websocket reconnect race condition in daemon.ts',
+          state: 'coding',
+          label: 'Cookin Code',
+          model: 'Gemini 4 Neon',
+          effort: 'Medium',
+          tokens: 31600
+        },
+        {
+          tag: '/plan',
+          prompt: '/plan design a custom borderless Windows tray flyout',
+          state: 'planning',
+          label: 'Scheming',
+          model: 'Claude Opus 5.5',
+          effort: 'High',
+          tokens: 24200
+        },
+        {
+          tag: 'terminal',
+          prompt: 'run npm test and compile AntigravityRPC.exe',
+          state: 'terminal',
+          label: 'Terminal Wizardry',
+          model: 'Gemini 4 Carbon',
+          effort: 'High',
+          tokens: 16800
+        },
+        {
+          tag: 'searching',
+          prompt: 'search codebase for Discord OAuth localhost callback',
+          state: 'searching',
+          label: 'Digging Around',
+          model: 'Gemini 4 Hydrogen',
+          effort: 'Med',
+          tokens: 19400
+        },
+        {
+          tag: 'idle / afk',
+          prompt: '',
+          state: 'sleeping',
+          label: 'Catching Zzzs',
+          model: 'Gemini 4 Hydrogen',
+          effort: 'Med',
+          tokens: 0
+        }
+      ];
+
+      let sceneIdx = 0;
+      let charIdx = 0;
+      let paused = false;
+      let phase = 'typing'; // 'typing' | 'sending' | 'holding'
+      let stepTimer = null;
+
+      function setCustomModel(model, effort) {
+        currentModelName = model;
+        currentEffortName = effort;
+        ddLabel.innerHTML = `${escapeHtml(model)} <span class="ag-eff-muted">${escapeHtml(effort)}</span>`;
+        demoSub2.textContent = model;
+        const heroSub2 = document.getElementById('preview-sub2');
+        if (heroSub2) heroSub2.textContent = model;
+        ddOpts.forEach((opt) => {
+          opt.classList.toggle('selected', opt.dataset.model === model);
+        });
+      }
+
+      function setDemoWidget(state, label) {
+        demoSub1.textContent = label;
+        demoArt.src = `${SPRITE_BASE}/gemini_${state}.gif`;
+      }
+
+      function updateDots(idx) {
+        dots.forEach((d, i) => d.classList.toggle('active', i === idx));
+      }
+
+      // Custom dropdown interactions
+      ddTrigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = dd.classList.toggle('open');
+        ddTrigger.setAttribute('aria-expanded', String(open));
+      });
+      ddOpts.forEach((opt) => {
+        opt.addEventListener('click', () => {
+          setCustomModel(opt.dataset.model, opt.dataset.effort);
+          dd.classList.remove('open');
+          ddTrigger.setAttribute('aria-expanded', 'false');
+          demoDelta.textContent = 'model switched';
+        });
+      });
+      document.addEventListener('click', () => {
+        if (dd.classList.contains('open')) {
+          dd.classList.remove('open');
+          ddTrigger.setAttribute('aria-expanded', 'false');
+        }
+      });
+
+      function startScene(idx) {
+        clearTimeout(stepTimer);
+        sceneIdx = idx % scenes.length;
+        charIdx = 0;
+        phase = 'typing';
+        const s = scenes[sceneIdx];
+        stepLbl.textContent = `step ${sceneIdx + 1} / ${scenes.length} · ${s.tag}`;
+        updateDots(sceneIdx);
+        setCustomModel(s.model, s.effort);
+
+        if (!s.prompt) {
+          typedEl.textContent = 'No input for 10m…';
+          setDemoWidget('idle', 'Chillin');
+          demoDelta.textContent = 'idle';
+          stepTimer = setTimeout(() => {
+            if (paused) return;
+            setDemoWidget('sleeping', 'Catching Zzzs');
+            demoDelta.textContent = 'away 10m+';
+            stepTimer = setTimeout(() => {
+              if (!paused) startScene(sceneIdx + 1);
+            }, 2600);
+          }, 1400);
+          return;
+        }
+
+        typedEl.textContent = '';
+        setDemoWidget('thinking', 'Brainstorming');
+        demoDelta.textContent = 'typing…';
+        tickTyping();
+      }
+
+      function tickTyping() {
+        if (paused) return;
+        const s = scenes[sceneIdx];
+        if (charIdx < s.prompt.length) {
+          charIdx++;
+          typedEl.textContent = s.prompt.slice(0, charIdx);
+          stepTimer = setTimeout(tickTyping, 34);
+          return;
+        }
+        // Visual press on send arrow, then switches to red stop square while running
+        phase = 'sending';
+        sendBtn.classList.add('sending');
+        stepTimer = setTimeout(() => {
+          sendBtn.classList.remove('sending');
+          phase = 'holding';
+          setDemoWidget(s.state, s.label);
+          if (s.tokens > 0) {
+            simWeeklyTokens += s.tokens;
+            demoTokens.textContent = `${formatSimM(simWeeklyTokens)} tokens this week`;
+            demoDelta.textContent = `+${(s.tokens / 1000).toFixed(1)}K tokens`;
+          }
+          stepTimer = setTimeout(() => {
+            if (!paused) startScene(sceneIdx + 1);
+          }, 2600);
+        }, 280);
+      }
+
+      toggleBtn.addEventListener('click', () => {
+        paused = !paused;
+        toggleBtn.textContent = paused ? 'play' : 'pause';
+        toggleBtn.setAttribute('aria-label', paused ? 'Play walkthrough' : 'Pause walkthrough');
+        if (!paused) {
+          if (phase === 'typing') tickTyping();
+          else startScene(sceneIdx + 1);
+        } else {
+          clearTimeout(stepTimer);
+        }
+      });
+
+      sendBtn.addEventListener('click', () => startScene(sceneIdx + 1));
+      dots.forEach((d) => {
+        d.addEventListener('click', () => startScene(Number(d.dataset.step)));
+      });
+
+      startScene(0);
+    })();
+
     document.querySelectorAll('#state-tabs .state-tab').forEach((btn) => {
       btn.addEventListener('click', () => selectState(btn.dataset.state));
-    });
-    document.querySelectorAll('#sprite-gallery .sprite-tile').forEach((tile) => {
-      tile.addEventListener('click', () => {
-        selectState(tile.dataset.state);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
     });
 
     // Live ticking elapsed timer & subtitle cycle
@@ -1007,7 +1544,10 @@
       const h = String(Math.floor(elapsedSecs / 3600)).padStart(2, '0');
       const m = String(Math.floor((elapsedSecs % 3600) / 60)).padStart(2, '0');
       const s = String(elapsedSecs % 60).padStart(2, '0');
-      document.getElementById('preview-timer').textContent = `${h}:${m}:${s} elapsed`;
+      const txt = `${h}:${m}:${s} elapsed`;
+      document.getElementById('preview-timer').textContent = txt;
+      const dt = document.getElementById('demo-timer');
+      if (dt) dt.textContent = txt;
     }, 1000);
 
     setInterval(() => {

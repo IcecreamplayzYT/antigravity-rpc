@@ -13,105 +13,150 @@ using Microsoft.Win32;
 
 namespace AntigravityRPC
 {
-    /// <summary>
-    /// Clean, dark Epic Games Launcher-style tray menu renderer.
-    /// </summary>
-    internal sealed class DarkTrayColorTable : ProfessionalColorTable
+    internal sealed class ToggleRowControl : Control
     {
-        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(20, 20, 24); } }
-        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(20, 20, 24); } }
-        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(20, 20, 24); } }
-        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(20, 20, 24); } }
-        public override Color MenuBorder { get { return Color.FromArgb(46, 46, 56); } }
-        public override Color MenuItemBorder { get { return Color.Transparent; } }
-        public override Color MenuItemSelected { get { return Color.FromArgb(38, 38, 48); } }
-        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(38, 38, 48); } }
-        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(38, 38, 48); } }
-        public override Color SeparatorDark { get { return Color.FromArgb(40, 40, 50); } }
-        public override Color SeparatorLight { get { return Color.FromArgb(40, 40, 50); } }
-    }
+        public string LabelText { get; set; }
+        public bool Checked { get; set; }
+        public event EventHandler Toggled;
 
-    internal sealed class EpicTrayRenderer : ToolStripProfessionalRenderer
-    {
-        public EpicTrayRenderer() : base(new DarkTrayColorTable())
+        private bool _hovered;
+
+        public ToggleRowControl(string label, bool initial)
         {
-            RoundedEdges = false;
+            LabelText = label;
+            Checked = initial;
+            Height = 36;
+            Cursor = Cursors.Hand;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true
+            );
         }
 
-        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hovered = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnClick(EventArgs e)
         {
-            // Don't highlight the non-clickable status header
-            if (e.Item.Tag != null && e.Item.Tag.Equals("header")) return;
-            Rectangle rect = new Rectangle(6, 1, e.Item.Width - 12, e.Item.Height - 2);
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            if (e.Item.Selected && e.Item.Enabled)
+            Checked = !Checked;
+            Invalidate();
+            if (Toggled != null) Toggled(this, EventArgs.Empty);
+            base.OnClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            if (_hovered)
             {
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(42, 43, 54)))
-                using (GraphicsPath path = RoundedRect(rect, 6))
+                using (SolidBrush bg = new SolidBrush(Color.FromArgb(31, 36, 48)))
+                using (GraphicsPath p = DrawUtil.RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), 8))
                 {
-                    e.Graphics.FillPath(b, path);
+                    g.FillPath(bg, p);
                 }
             }
-        }
 
-        protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
-        {
-            // Center text vertically inside the exact item height so highlight & text align cleanly
-            Rectangle textRect = new Rectangle(
-                e.TextRectangle.X,
-                0,
-                e.Item.Width - e.TextRectangle.X - 10,
-                e.Item.Height
-            );
-            TextRenderer.DrawText(
-                e.Graphics,
-                e.Text,
-                e.TextFont,
-                textRect,
-                e.Item.ForeColor,
-                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
-            );
-        }
-
-        protected override void OnRenderItemCheck(ToolStripItemImageRenderEventArgs e)
-        {
-            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            int y = (e.Item.Height - 14) / 2;
-            Rectangle box = new Rectangle(11, y, 14, 14);
-            using (SolidBrush bg = new SolidBrush(Color.FromArgb(56, 189, 248)))
-            using (GraphicsPath path = RoundedRect(box, 4))
+            using (Font f = new Font("Segoe UI", 9.2f, FontStyle.Regular))
             {
-                e.Graphics.FillPath(bg, path);
+                TextRenderer.DrawText(
+                    g,
+                    LabelText,
+                    f,
+                    new Rectangle(10, 0, Width - 60, Height),
+                    Color.FromArgb(236, 238, 245),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine
+                );
             }
-            using (Pen pen = new Pen(Color.FromArgb(13, 17, 23), 2f))
+
+            // Pill switch (34x18)
+            int sw = 34;
+            int sh = 18;
+            int sx = Width - sw - 10;
+            int sy = (Height - sh) / 2;
+            Color trackColor = Checked ? Color.FromArgb(56, 189, 248) : Color.FromArgb(45, 51, 66);
+            using (SolidBrush track = new SolidBrush(trackColor))
+            using (GraphicsPath tp = DrawUtil.RoundedRect(new Rectangle(sx, sy, sw, sh), 9))
             {
-                e.Graphics.DrawLines(pen, new Point[]
+                g.FillPath(track, tp);
+            }
+
+            int knobSize = 14;
+            int kx = Checked ? (sx + sw - knobSize - 2) : (sx + 2);
+            int ky = sy + 2;
+            using (SolidBrush knob = new SolidBrush(Checked ? Color.FromArgb(12, 16, 24) : Color.FromArgb(220, 226, 238)))
+            {
+                g.FillEllipse(knob, kx, ky, knobSize, knobSize);
+            }
+        }
+    }
+
+    internal sealed class FlatButtonControl : Control
+    {
+        public Color TextColor { get; set; }
+        public Color HoverBackColor { get; set; }
+        public Color RestBackColor { get; set; }
+        public Color BorderColor { get; set; }
+        public bool AlignLeft { get; set; }
+
+        private bool _hovered;
+
+        public FlatButtonControl(string text)
+        {
+            Text = text;
+            TextColor = Color.FromArgb(214, 220, 234);
+            RestBackColor = Color.Transparent;
+            HoverBackColor = Color.FromArgb(31, 36, 48);
+            BorderColor = Color.Transparent;
+            Cursor = Cursors.Hand;
+            SetStyle(
+                ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer |
+                ControlStyles.ResizeRedraw |
+                ControlStyles.UserPaint,
+                true
+            );
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { _hovered = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { _hovered = false; Invalidate(); base.OnMouseLeave(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            Color bg = _hovered ? HoverBackColor : RestBackColor;
+            if (bg.A > 0)
+            {
+                using (SolidBrush b = new SolidBrush(bg))
+                using (GraphicsPath p = DrawUtil.RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), 7))
                 {
-                    new Point(box.X + 3, box.Y + 7),
-                    new Point(box.X + 6, box.Y + 10),
-                    new Point(box.X + 11, box.Y + 4)
-                });
+                    g.FillPath(b, p);
+                }
             }
-        }
-
-        protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
-        {
-            int y = e.Item.Height / 2;
-            using (Pen pen = new Pen(Color.FromArgb(42, 43, 54)))
+            if (BorderColor.A > 0)
             {
-                e.Graphics.DrawLine(pen, 12, y, e.Item.Width - 12, y);
+                using (Pen pen = new Pen(_hovered ? Color.FromArgb(56, 189, 248) : BorderColor))
+                using (GraphicsPath p = DrawUtil.RoundedRect(new Rectangle(0, 0, Width - 1, Height - 1), 7))
+                {
+                    g.DrawPath(pen, p);
+                }
             }
-        }
 
-        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
-        {
-            using (Pen pen = new Pen(Color.FromArgb(52, 54, 66)))
-            {
-                e.Graphics.DrawRectangle(pen, 0, 0, e.AffectedBounds.Width - 1, e.AffectedBounds.Height - 1);
-            }
+            TextFormatFlags flags = (AlignLeft ? TextFormatFlags.Left : TextFormatFlags.HorizontalCenter)
+                | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine;
+            Rectangle rect = AlignLeft ? new Rectangle(10, 0, Width - 20, Height) : new Rectangle(2, 0, Width - 4, Height);
+            TextRenderer.DrawText(g, Text, Font, rect, TextColor, flags);
         }
+    }
 
-        private static GraphicsPath RoundedRect(Rectangle bounds, int radius)
+    internal static class DrawUtil
+    {
+        public static GraphicsPath RoundedRect(Rectangle bounds, int radius)
         {
             int d = radius * 2;
             GraphicsPath path = new GraphicsPath();
@@ -124,100 +169,352 @@ namespace AntigravityRPC
         }
     }
 
+    internal sealed class TrayPopupForm : Form
+    {
+        [DllImport("dwmapi.dll", PreserveSig = true)]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+        private readonly TrayAppContext _ctx;
+        private readonly ToggleRowControl _rpcToggle;
+        private readonly ToggleRowControl _projToggle;
+        private readonly ToggleRowControl _autoUpdateToggle;
+        private readonly FlatButtonControl _lbBtn;
+        private readonly FlatButtonControl _dashBtn;
+        private readonly FlatButtonControl _restartBtn;
+        private readonly FlatButtonControl _verBtn;
+        private readonly FlatButtonControl _exitBtn;
+
+        private string _statusLabel = "Active";
+        private Color _statusColor = Color.FromArgb(52, 211, 153);
+        private string _activityLine = "Chillin · Gemini 4 Neon";
+        private string _weeklyTokensText = "0";
+        private string _totalHoursText = "0h";
+        private Bitmap _brandBmp;
+
+        public TrayPopupForm(TrayAppContext ctx, Icon appIcon)
+        {
+            _ctx = ctx;
+            try { _brandBmp = appIcon.ToBitmap(); } catch { }
+
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            Size = new Size(308, 352);
+            BackColor = Color.FromArgb(18, 21, 28);
+            DoubleBuffered = true;
+            KeyPreview = true;
+
+            int pad = 14;
+            int innerW = Width - pad * 2;
+
+            // Toggle rows start below header + stat tiles (y = 136)
+            _rpcToggle = new ToggleRowControl("Rich Presence", !_ctx.IsPaused)
+            {
+                Location = new Point(pad, 136),
+                Width = innerW
+            };
+            _rpcToggle.Toggled += delegate { _ctx.SetPaused(!_rpcToggle.Checked); RefreshData(); };
+
+            _projToggle = new ToggleRowControl("Show Current Project", _ctx.ReadBoolConfig("showProject", true))
+            {
+                Location = new Point(pad, 174),
+                Width = innerW
+            };
+            _projToggle.Toggled += delegate { _ctx.SetShowProject(_projToggle.Checked); };
+
+            _autoUpdateToggle = new ToggleRowControl("Auto-Updates", _ctx.ReadBoolConfig("autoUpdate", true))
+            {
+                Location = new Point(pad, 212),
+                Width = innerW
+            };
+            _autoUpdateToggle.Toggled += delegate { _ctx.SetAutoUpdate(_autoUpdateToggle.Checked); };
+
+            // Leaderboard button (y = 258)
+            _lbBtn = new FlatButtonControl("Join Leaderboard with Discord  ->")
+            {
+                Location = new Point(pad, 258),
+                Size = new Size(innerW, 34),
+                Font = new Font("Segoe UI Semibold", 8.8f, FontStyle.Bold),
+                RestBackColor = Color.FromArgb(24, 28, 38),
+                HoverBackColor = Color.FromArgb(31, 36, 48),
+                BorderColor = Color.FromArgb(42, 48, 64),
+                TextColor = Color.FromArgb(236, 238, 245)
+            };
+            _lbBtn.Click += delegate
+            {
+                Hide();
+                _ctx.HandleLeaderboardAction();
+            };
+
+            // Compact footer bar (y = 308)
+            Font footFont = new Font("Segoe UI", 8.4f, FontStyle.Regular);
+            _dashBtn = new FlatButtonControl("Dashboard")
+            {
+                Location = new Point(pad, 308),
+                Size = new Size(76, 30),
+                Font = footFont
+            };
+            _dashBtn.Click += delegate { Hide(); _ctx.OpenDashboard(); };
+
+            _restartBtn = new FlatButtonControl("Restart")
+            {
+                Location = new Point(pad + 78, 308),
+                Size = new Size(60, 30),
+                Font = footFont
+            };
+            _restartBtn.Click += delegate { _ctx.RestartDaemon(); RefreshData(); };
+
+            _verBtn = new FlatButtonControl("v" + TrayAppContext.CurrentVersion)
+            {
+                Location = new Point(pad + 140, 308),
+                Size = new Size(66, 30),
+                Font = new Font("Consolas", 8.4f, FontStyle.Regular),
+                TextColor = Color.FromArgb(139, 148, 166)
+            };
+            _verBtn.Click += delegate { Hide(); _ctx.TriggerManualUpdateCheck(); };
+
+            _exitBtn = new FlatButtonControl("Exit")
+            {
+                Location = new Point(Width - pad - 52, 308),
+                Size = new Size(52, 30),
+                Font = footFont,
+                TextColor = Color.FromArgb(248, 113, 113)
+            };
+            _exitBtn.Click += delegate { Hide(); _ctx.QuitApp(); };
+
+            Controls.Add(_rpcToggle);
+            Controls.Add(_projToggle);
+            Controls.Add(_autoUpdateToggle);
+            Controls.Add(_lbBtn);
+            Controls.Add(_dashBtn);
+            Controls.Add(_restartBtn);
+            Controls.Add(_verBtn);
+            Controls.Add(_exitBtn);
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int pref = 2; // DWMWCP_ROUND
+                DwmSetWindowAttribute(Handle, 33, ref pref, sizeof(int));
+            }
+            catch { }
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape) Hide();
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnDeactivate(EventArgs e)
+        {
+            base.OnDeactivate(e);
+            Hide();
+        }
+
+        public void ShowNearTray()
+        {
+            RefreshData();
+            Screen screen = Screen.FromPoint(Cursor.Position);
+            Rectangle wa = screen.WorkingArea;
+            int x = Math.Min(Math.Max(Cursor.Position.X - Width / 2, wa.Left + 10), wa.Right - Width - 10);
+            int y = wa.Bottom - Height - 10;
+            Location = new Point(x, y);
+            Show();
+            Activate();
+        }
+
+        public void RefreshData()
+        {
+            _ctx.GetLivePopupData(
+                out _statusLabel,
+                out _statusColor,
+                out _activityLine,
+                out _weeklyTokensText,
+                out _totalHoursText
+            );
+            _rpcToggle.Checked = !_ctx.IsPaused;
+            _rpcToggle.Invalidate();
+            _projToggle.Checked = _ctx.ReadBoolConfig("showProject", true);
+            _projToggle.Invalidate();
+            _autoUpdateToggle.Checked = _ctx.ReadBoolConfig("autoUpdate", true);
+            _autoUpdateToggle.Invalidate();
+
+            string lbUser = _ctx.ReadLeaderboardUsername();
+            if (!string.IsNullOrEmpty(lbUser))
+            {
+                _lbBtn.Text = "@" + lbUser + " · Synced   (Leave)";
+                _lbBtn.TextColor = Color.FromArgb(52, 211, 153);
+            }
+            else
+            {
+                _lbBtn.Text = "Join Leaderboard with Discord  ->";
+                _lbBtn.TextColor = Color.FromArgb(236, 238, 245);
+            }
+            _lbBtn.Invalidate();
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            // Outer 1px border
+            using (Pen borderPen = new Pen(Color.FromArgb(38, 43, 56)))
+            {
+                g.DrawRectangle(borderPen, 0, 0, Width - 1, Height - 1);
+            }
+
+            int pad = 14;
+
+            // Brand icon (28x28)
+            if (_brandBmp != null)
+            {
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.DrawImage(_brandBmp, pad, 14, 28, 28);
+                g.InterpolationMode = InterpolationMode.Default;
+            }
+
+            // Title + activity subtitle
+            using (Font titleFont = new Font("Segoe UI Semibold", 10.5f, FontStyle.Bold))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    "Antigravity",
+                    titleFont,
+                    new Rectangle(pad + 36, 12, 130, 20),
+                    Color.FromArgb(236, 238, 245),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                );
+            }
+
+            using (Font subFont = new Font("Segoe UI", 8.2f, FontStyle.Regular))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    _activityLine,
+                    subFont,
+                    new Rectangle(pad + 36, 31, Width - pad * 2 - 36, 18),
+                    Color.FromArgb(139, 148, 166),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis
+                );
+            }
+
+            // Status pill top-right
+            Rectangle pillRect = new Rectangle(Width - pad - 76, 13, 76, 22);
+            using (SolidBrush pb = new SolidBrush(Color.FromArgb(24, 28, 38)))
+            using (Pen pp = new Pen(Color.FromArgb(42, 48, 64)))
+            using (GraphicsPath path = DrawUtil.RoundedRect(pillRect, 11))
+            {
+                g.FillPath(pb, path);
+                g.DrawPath(pp, path);
+            }
+            using (SolidBrush dot = new SolidBrush(_statusColor))
+            {
+                g.FillEllipse(dot, pillRect.X + 9, pillRect.Y + 7, 7, 7);
+            }
+            using (Font pillFont = new Font("Segoe UI Semibold", 8f, FontStyle.Bold))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    _statusLabel,
+                    pillFont,
+                    new Rectangle(pillRect.X + 18, pillRect.Y, pillRect.Width - 22, pillRect.Height),
+                    _statusColor,
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                );
+            }
+
+            // Two elevated stat tiles (y = 60, h = 56)
+            int tileGap = 10;
+            int tileW = (Width - pad * 2 - tileGap) / 2;
+            DrawStatTile(g, new Rectangle(pad, 60, tileW, 56), _weeklyTokensText, "tokens this week");
+            DrawStatTile(g, new Rectangle(pad + tileW + tileGap, 60, tileW, 56), _totalHoursText, "total session time");
+
+            // Dividers
+            using (Pen div = new Pen(Color.FromArgb(38, 43, 56)))
+            {
+                g.DrawLine(div, pad, 128, Width - pad, 128);
+                g.DrawLine(div, pad, 300, Width - pad, 300);
+            }
+        }
+
+        private static void DrawStatTile(Graphics g, Rectangle rect, string value, string label)
+        {
+            using (SolidBrush bg = new SolidBrush(Color.FromArgb(24, 28, 38)))
+            using (Pen border = new Pen(Color.FromArgb(38, 43, 56)))
+            using (GraphicsPath path = DrawUtil.RoundedRect(rect, 9))
+            {
+                g.FillPath(bg, path);
+                g.DrawPath(border, path);
+            }
+            using (Font valFont = new Font("Consolas", 12.5f, FontStyle.Bold))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    value,
+                    valFont,
+                    new Rectangle(rect.X + 10, rect.Y + 7, rect.Width - 20, 22),
+                    Color.FromArgb(236, 238, 245),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                );
+            }
+            using (Font lblFont = new Font("Segoe UI", 7.8f, FontStyle.Regular))
+            {
+                TextRenderer.DrawText(
+                    g,
+                    label,
+                    lblFont,
+                    new Rectangle(rect.X + 10, rect.Y + 31, rect.Width - 20, 16),
+                    Color.FromArgb(139, 148, 166),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter
+                );
+            }
+        }
+    }
+
     internal sealed class TrayAppContext : ApplicationContext
     {
-        private const string CurrentVersion = "1.5.0";
+        public const string CurrentVersion = "1.5.1";
         private const string ReleasesApiUrl = "https://api.github.com/repos/IcecreamplayzYT/antigravity-rpc/releases/latest";
 
         private readonly string _homeDir;
         private readonly string _bundlePath;
         private readonly string _configPath;
+        private readonly string _statePath;
+        private readonly string _statsPath;
         private readonly NotifyIcon _trayIcon;
-        private readonly ContextMenuStrip _menu;
-        private readonly ToolStripMenuItem _statusItem;
-        private readonly ToolStripMenuItem _toggleItem;
-        private readonly ToolStripMenuItem _showProjectItem;
-        private readonly ToolStripMenuItem _leaderboardItem;
-        private readonly ToolStripMenuItem _updateItem;
+        private readonly TrayPopupForm _popup;
         private readonly System.Windows.Forms.Timer _watchTimer;
         private readonly System.Windows.Forms.Timer _updateTimer;
-
-        [DllImport("dwmapi.dll", PreserveSig = true)]
-        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
 
         private Process _daemonProc;
         private bool _paused;
         private bool _checkingUpdate;
+
+        public bool IsPaused { get { return _paused; } }
 
         public TrayAppContext(string homeDir, string bundlePath)
         {
             _homeDir = homeDir;
             _bundlePath = bundlePath;
             _configPath = Path.Combine(homeDir, ".gemini-rpc", "config.json");
+            _statePath = Path.Combine(homeDir, ".gemini-rpc", "state.json");
+            _statsPath = Path.Combine(homeDir, ".gemini-rpc", "stats.json");
             _paused = false;
 
-            Font uiFont = new Font("Segoe UI", 9.5f, FontStyle.Regular);
-            Font boldFont = new Font("Segoe UI Semibold", 9.5f, FontStyle.Bold);
-
-            _statusItem = new ToolStripMenuItem("●  Antigravity  ·  Active")
-            {
-                Tag = "header",
-                Font = boldFont,
-                ForeColor = Color.FromArgb(52, 211, 153),
-                AutoSize = false,
-                Size = new Size(216, 30)
-            };
-
-            _toggleItem = MakeItem("Turn Off RPC", uiFont, OnTogglePause);
-            _showProjectItem = MakeItem("Show Current Project", uiFont, OnToggleShowProject);
-            _showProjectItem.Checked = ReadShowProjectSetting();
-
-            _leaderboardItem = MakeItem("Join Leaderboard (Discord)", uiFont, OnLeaderboardClick);
-            RefreshLeaderboardMenuText();
-
-            ToolStripMenuItem dashboardItem = MakeItem("Open Web Dashboard", uiFont, OnOpenDashboard);
-            _updateItem = MakeItem("Check for Updates (v" + CurrentVersion + ")", uiFont, OnManualUpdateCheck);
-            ToolStripMenuItem restartItem = MakeItem("Restart RPC", uiFont, OnRestart);
-            ToolStripMenuItem quitItem = MakeItem("Exit", uiFont, OnQuit);
-            quitItem.ForeColor = Color.FromArgb(248, 113, 113);
-
-            _menu = new ContextMenuStrip
-            {
-                Renderer = new EpicTrayRenderer(),
-                ShowImageMargin = true,
-                ShowCheckMargin = true,
-                BackColor = Color.FromArgb(20, 20, 24),
-                ForeColor = Color.FromArgb(236, 238, 245),
-                Font = uiFont,
-                Padding = new Padding(4, 6, 4, 6),
-                MinimumSize = new Size(220, 0)
-            };
-            _menu.HandleCreated += delegate
-            {
-                try
-                {
-                    int pref = 2; // DWMWCP_ROUND (Windows 11 smooth rounded corners)
-                    DwmSetWindowAttribute(_menu.Handle, 33, ref pref, sizeof(int));
-                }
-                catch { }
-            };
-
-            _menu.Items.Add(_statusItem);
-            _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add(_toggleItem);
-            _menu.Items.Add(_showProjectItem);
-            _menu.Items.Add(_leaderboardItem);
-            _menu.Items.Add(dashboardItem);
-            _menu.Items.Add(_updateItem);
-            _menu.Items.Add(restartItem);
-            _menu.Items.Add(new ToolStripSeparator());
-            _menu.Items.Add(quitItem);
+            Icon appIcon = LoadEmbeddedIcon();
+            _popup = new TrayPopupForm(this, appIcon);
 
             _trayIcon = new NotifyIcon
             {
-                Icon = LoadEmbeddedIcon(),
+                Icon = appIcon,
                 Text = "Antigravity RPC",
-                ContextMenuStrip = _menu,
                 Visible = true
             };
             _trayIcon.MouseUp += OnTrayMouseUp;
@@ -231,34 +528,28 @@ namespace AntigravityRPC
             _updateTimer.Tick += delegate
             {
                 _updateTimer.Interval = 6 * 60 * 60 * 1000;
-                CheckAndApplyUpdateAsync(false);
+                if (ReadBoolConfig("autoUpdate", true))
+                {
+                    CheckAndApplyUpdateAsync(false);
+                }
             };
             _updateTimer.Start();
 
             SyncDaemonState();
         }
 
-        private static ToolStripMenuItem MakeItem(string text, Font font, EventHandler onClick)
-        {
-            return new ToolStripMenuItem(text, null, onClick)
-            {
-                Font = font,
-                ForeColor = Color.FromArgb(236, 238, 245),
-                AutoSize = false,
-                Size = new Size(216, 30)
-            };
-        }
-
         private void OnTrayMouseUp(object sender, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left)
+            if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right)
             {
-                // Left-click also opens the sleek dark menu just like Epic Games Launcher
-                MethodInfo mi = typeof(NotifyIcon).GetMethod(
-                    "ShowContextMenu",
-                    BindingFlags.Instance | BindingFlags.NonPublic
-                );
-                if (mi != null) mi.Invoke(_trayIcon, null);
+                if (_popup.Visible)
+                {
+                    _popup.Hide();
+                }
+                else
+                {
+                    _popup.ShowNearTray();
+                }
             }
         }
 
@@ -276,20 +567,63 @@ namespace AntigravityRPC
             return SystemIcons.Application;
         }
 
-        private bool ReadShowProjectSetting()
+        public bool ReadBoolConfig(string key, bool fallback)
         {
             try
             {
-                if (!File.Exists(_configPath)) return true;
+                if (!File.Exists(_configPath)) return fallback;
                 string raw = File.ReadAllText(_configPath);
-                Match m = Regex.Match(raw, "\"showProject\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
+                Match m = Regex.Match(raw, "\"" + key + "\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase);
                 if (m.Success) return m.Groups[1].Value.Equals("true", StringComparison.OrdinalIgnoreCase);
             }
             catch { }
-            return true;
+            return fallback;
         }
 
-        private void OnOpenDashboard(object sender, EventArgs e)
+        public void SetShowProject(bool enabled)
+        {
+            Program.RunNodeSilent(_bundlePath, enabled ? "config --show-project" : "config --no-show-project");
+        }
+
+        public void SetAutoUpdate(bool enabled)
+        {
+            try
+            {
+                if (!File.Exists(_configPath)) return;
+                string raw = File.ReadAllText(_configPath);
+                string val = enabled ? "true" : "false";
+                if (Regex.IsMatch(raw, "\"autoUpdate\"\\s*:\\s*(true|false)", RegexOptions.IgnoreCase))
+                {
+                    raw = Regex.Replace(raw, "\"autoUpdate\"\\s*:\\s*(true|false)", "\"autoUpdate\": " + val, RegexOptions.IgnoreCase);
+                }
+                else
+                {
+                    int brace = raw.LastIndexOf('}');
+                    if (brace > 0)
+                    {
+                        raw = raw.Substring(0, brace).TrimEnd() + ",\n  \"autoUpdate\": " + val + "\n}\n";
+                    }
+                }
+                File.WriteAllText(_configPath, raw);
+            }
+            catch { }
+        }
+
+        public void SetPaused(bool paused)
+        {
+            _paused = paused;
+            if (_paused)
+            {
+                StopDaemon();
+                _trayIcon.Text = "Antigravity RPC (Paused)";
+            }
+            else
+            {
+                SyncDaemonState();
+            }
+        }
+
+        public void OpenDashboard()
         {
             try
             {
@@ -302,50 +636,88 @@ namespace AntigravityRPC
             catch { }
         }
 
-        private void OnToggleShowProject(object sender, EventArgs e)
-        {
-            bool next = !_showProjectItem.Checked;
-            _showProjectItem.Checked = next;
-            Program.RunNodeSilent(_bundlePath, next ? "config --show-project" : "config --no-show-project");
-        }
-
-        private void OnTogglePause(object sender, EventArgs e)
-        {
-            _paused = !_paused;
-            if (_paused)
-            {
-                StopDaemon();
-                _toggleItem.Text = "Turn On RPC";
-                _statusItem.Text = "●  Antigravity  ·  Off";
-                _statusItem.ForeColor = Color.FromArgb(148, 163, 184);
-                _trayIcon.Text = "Antigravity RPC (Off)";
-            }
-            else
-            {
-                _toggleItem.Text = "Turn Off RPC";
-                SyncDaemonState();
-            }
-        }
-
-        private void OnRestart(object sender, EventArgs e)
+        public void RestartDaemon()
         {
             _paused = false;
-            _toggleItem.Text = "Turn Off RPC";
             StopDaemon();
             SyncDaemonState();
         }
 
-        private void OnQuit(object sender, EventArgs e)
+        public void QuitApp()
         {
             _watchTimer.Stop();
             _updateTimer.Stop();
             StopDaemon();
+            _popup.Close();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
             ExitThread();
         }
 
-        private string ReadLeaderboardUsername()
+        public void GetLivePopupData(
+            out string statusLabel,
+            out Color statusColor,
+            out string activityLine,
+            out string weeklyTokensText,
+            out string totalHoursText
+        )
+        {
+            if (_paused)
+            {
+                statusLabel = "Paused";
+                statusColor = Color.FromArgb(148, 163, 184);
+            }
+            else if (Program.IsAntigravityRunning(_homeDir))
+            {
+                statusLabel = "Active";
+                statusColor = Color.FromArgb(52, 211, 153);
+            }
+            else
+            {
+                statusLabel = "Standby";
+                statusColor = Color.FromArgb(251, 191, 36);
+            }
+
+            string task = "Chillin";
+            string model = "Gemini";
+            try
+            {
+                if (File.Exists(_statePath))
+                {
+                    string raw = File.ReadAllText(_statePath);
+                    Match tm = Regex.Match(raw, "\"task\"\\s*:\\s*\"([^\"]+)\"");
+                    Match mm = Regex.Match(raw, "\"model\"\\s*:\\s*\"([^\"]+)\"");
+                    if (tm.Success) task = tm.Groups[1].Value;
+                    if (mm.Success) model = mm.Groups[1].Value;
+                }
+            }
+            catch { }
+            activityLine = task + " · " + model;
+
+            long weekly = 0;
+            long secs = 0;
+            try
+            {
+                if (File.Exists(_statsPath))
+                {
+                    string raw = File.ReadAllText(_statsPath);
+                    Match wm = Regex.Match(raw, "\"weeklyTokens\"\\s*:\\s*(\\d+)");
+                    Match sm = Regex.Match(raw, "\"totalActiveSeconds\"\\s*:\\s*(\\d+)");
+                    if (wm.Success) long.TryParse(wm.Groups[1].Value, out weekly);
+                    if (sm.Success) long.TryParse(sm.Groups[1].Value, out secs);
+                }
+            }
+            catch { }
+
+            if (weekly >= 1000000000L) weeklyTokensText = (weekly / 1e9).ToString("0.#") + "B";
+            else if (weekly >= 1000000L) weeklyTokensText = (weekly / 1e6).ToString("0.#") + "M";
+            else if (weekly >= 1000L) weeklyTokensText = (weekly / 1000L) + "K";
+            else weeklyTokensText = weekly.ToString();
+
+            totalHoursText = (secs / 3600L) + "h";
+        }
+
+        public string ReadLeaderboardUsername()
         {
             try
             {
@@ -360,20 +732,7 @@ namespace AntigravityRPC
             return null;
         }
 
-        private void RefreshLeaderboardMenuText()
-        {
-            string user = ReadLeaderboardUsername();
-            if (!string.IsNullOrEmpty(user))
-            {
-                _leaderboardItem.Text = "Leave Leaderboard (@" + user + ")";
-            }
-            else
-            {
-                _leaderboardItem.Text = "Join Leaderboard (Discord)";
-            }
-        }
-
-        private void OnLeaderboardClick(object sender, EventArgs e)
+        public void HandleLeaderboardAction()
         {
             string user = ReadLeaderboardUsername();
             if (!string.IsNullOrEmpty(user))
@@ -381,20 +740,17 @@ namespace AntigravityRPC
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     Program.RunNodeSilent(_bundlePath, "logout");
-                    try { _menu.BeginInvoke((Action)RefreshLeaderboardMenuText); } catch { }
                 });
                 return;
             }
 
-            _leaderboardItem.Text = "Waiting for Discord login...";
             ThreadPool.QueueUserWorkItem(delegate
             {
                 Program.RunNodeWait(_bundlePath, "login", 190000);
-                try { _menu.BeginInvoke((Action)RefreshLeaderboardMenuText); } catch { }
             });
         }
 
-        private void OnManualUpdateCheck(object sender, EventArgs e)
+        public void TriggerManualUpdateCheck()
         {
             CheckAndApplyUpdateAsync(true);
         }
@@ -468,7 +824,7 @@ namespace AntigravityRPC
 
                         try
                         {
-                            _menu.BeginInvoke((Action)delegate
+                            _popup.BeginInvoke((Action)delegate
                             {
                                 _watchTimer.Stop();
                                 _updateTimer.Stop();
@@ -545,15 +901,11 @@ namespace AntigravityRPC
                         _daemonProc = Program.StartNodeDaemon(_bundlePath);
                     }
                 }
-                _statusItem.Text = "●  Antigravity  ·  Active";
-                _statusItem.ForeColor = Color.FromArgb(52, 211, 153);
                 _trayIcon.Text = "Antigravity RPC (Active)";
             }
             else
             {
                 StopDaemon();
-                _statusItem.Text = "●  Antigravity  ·  Standby";
-                _statusItem.ForeColor = Color.FromArgb(251, 191, 36);
                 _trayIcon.Text = "Antigravity RPC (Standby)";
             }
         }
