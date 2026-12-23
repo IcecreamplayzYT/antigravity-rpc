@@ -550,7 +550,7 @@ namespace AntigravityRPC
 
     internal sealed class TrayAppContext : ApplicationContext
     {
-        public const string CurrentVersion = "1.5.1";
+        public const string CurrentVersion = "1.5.2";
         private const string ReleasesApiUrl = "https://api.github.com/repos/IcecreamplayzYT/antigravity-rpc/releases/latest";
 
         private readonly string _homeDir;

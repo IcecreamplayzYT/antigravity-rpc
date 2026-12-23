@@ -1,4 +1,4 @@
-export declare const CURRENT_VERSION = "1.5.1";
+export declare const CURRENT_VERSION = "1.5.2";
 export declare const GITHUB_REPO = "IcecreamplayzYT/antigravity-rpc";
 export declare const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/IcecreamplayzYT/antigravity-rpc/releases/latest";
 export interface UpdateCheckResult {

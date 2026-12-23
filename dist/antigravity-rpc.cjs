@@ -35883,7 +35883,7 @@ function installSkillFiles(sourceSkillDir = REPO_SKILL_DIR, targets = [ANTIGRAVI
 
 // src/updater.ts
 var import_node_child_process3 = require("node:child_process");
-var CURRENT_VERSION = "1.5.1";
+var CURRENT_VERSION = "1.5.2";
 var GITHUB_REPO = "IcecreamplayzYT/antigravity-rpc";
 var GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 function normalizeVersion(v) {
