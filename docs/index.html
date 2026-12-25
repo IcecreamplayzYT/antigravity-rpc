@@ -1365,7 +1365,8 @@
     let cycleIdx = 0;
     let activeReqId = 0;
 
-    let simWeeklyTokens = 88300000;
+    let liveTotalHours = 0;
+    let simWeeklyTokens = 0;
     let currentModelName = 'Gemini 4 Hydrogen';
     let currentEffortName = 'Med';
 
@@ -1377,7 +1378,8 @@
       const showProj = document.getElementById('toggle-project').checked;
       const lines = [currentLabel];
       if (showProj) lines.push('Working on antigrav-rpc');
-      lines.push('278h total session time', `${(simWeeklyTokens / 1e6).toFixed(1).replace(/\.0$/, '')}M tokens this week`);
+      if (liveTotalHours > 0) lines.push(`${liveTotalHours.toLocaleString()}h total session time`);
+      if (simWeeklyTokens > 0) lines.push(`${formatCompactTokens(simWeeklyTokens)} tokens this week`);
       return lines;
     }
 
@@ -1624,30 +1626,7 @@
       document.getElementById('preview-sub1').textContent = lines[cycleIdx];
     }, 4000);
 
-    // Fetch live Supabase totals
-    async function loadStats() {
-      try {
-        const res = await fetch(`${SUPABASE_URL}/rest/v1/antigrav_rpc_stats?select=*&limit=1`, {
-          headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-        });
-        if (!res.ok) throw new Error(res.statusText);
-        const rows = await res.json();
-        const row = rows[0] || { total_installs: 1, total_hours: 277.7, weekly_tokens: 88300000 };
-        const hours = Math.round(Number(row.total_hours));
-        const m = (Number(row.weekly_tokens) / 1e6).toFixed(1).replace(/\.0$/, '');
-        document.getElementById('stat-installs').textContent = Number(row.total_installs).toLocaleString();
-        document.getElementById('stat-hours').textContent = `${hours.toLocaleString()}h`;
-        document.getElementById('stat-tokens').textContent = `${m}M`;
-        document.getElementById('proof-line').textContent = `${hours.toLocaleString()}h tracked · ${m}M tokens this week`;
-      } catch {
-        document.getElementById('stat-installs').textContent = '1';
-        document.getElementById('stat-hours').textContent = '278h';
-        document.getElementById('stat-tokens').textContent = '88.3M';
-        document.getElementById('proof-line').textContent = '278h tracked · 88.3M tokens this week';
-      }
-    }
-    loadStats();
-
+    // Fetch live Supabase leaderboard + compute real aggregated totals (zero hardcoded numbers)
     function formatCompactTokens(n) {
       const num = Number(n) || 0;
       if (num >= 1e9) return (num / 1e9).toFixed(1).replace(/\.0$/, '') + 'B';
@@ -1664,15 +1643,31 @@
         .replace(/"/g, '&quot;');
     }
 
-    async function loadLeaderboard() {
+    async function loadLeaderboardAndStats() {
       const container = document.getElementById('lb-list');
       try {
         const res = await fetch(
-          `${SUPABASE_URL}/rest/v1/antigrav_leaderboard?select=discord_id,username,display_name,avatar_url,weekly_tokens,total_seconds,current_model,updated_at&order=weekly_tokens.desc,total_seconds.desc&limit=25`,
+          `${SUPABASE_URL}/rest/v1/antigrav_leaderboard?select=discord_id,username,display_name,avatar_url,weekly_tokens,total_seconds,current_model,updated_at&order=weekly_tokens.desc,total_seconds.desc&limit=100`,
           { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }
         );
         if (!res.ok) throw new Error(res.statusText);
         const rows = await res.json();
+
+        // Compute real live aggregate across all registered users
+        const totalUsers = rows.length;
+        const totalSeconds = rows.reduce((sum, r) => sum + (Number(r.total_seconds) || 0), 0);
+        const totalWeeklyTokens = rows.reduce((sum, r) => sum + (Number(r.weekly_tokens) || 0), 0);
+        const totalHours = Math.round(totalSeconds / 3600);
+
+        liveTotalHours = totalHours;
+        simWeeklyTokens = totalWeeklyTokens;
+
+        const compactTok = formatCompactTokens(totalWeeklyTokens);
+        document.getElementById('stat-installs').textContent = totalUsers.toLocaleString();
+        document.getElementById('stat-hours').textContent = `${totalHours.toLocaleString()}h`;
+        document.getElementById('stat-tokens').textContent = compactTok;
+        document.getElementById('proof-line').textContent = `${totalHours.toLocaleString()}h tracked · ${compactTok} tokens this week`;
+
         if (!rows || rows.length === 0) {
           container.innerHTML = '<div class="lb-empty">No one on the leaderboard yet. Run <code>antigrav-rpc login</code> or click Join Leaderboard in the tray app to claim #1.</div>';
           return;
@@ -1686,7 +1681,7 @@
             <div style="text-align:right">weekly</div>
             <div class="lb-hours-col" style="text-align:right">hours</div>
           </div>`;
-        const items = rows.map((r, i) => {
+        const items = rows.slice(0, 25).map((r, i) => {
           const rankClass = i === 0 ? 'top1' : i === 1 ? 'top2' : i === 2 ? 'top3' : '';
           const updatedMs = r.updated_at ? Date.parse(r.updated_at) : 0;
           const isLive = updatedMs > 0 && (now - updatedMs) < 10 * 60 * 1000;
@@ -1708,10 +1703,11 @@
         }).join('');
         container.innerHTML = header + items;
       } catch {
+        document.getElementById('proof-line').textContent = 'Live stats unavailable';
         container.innerHTML = '<div class="lb-empty">Could not load leaderboard right now.</div>';
       }
     }
-    loadLeaderboard();
+    loadLeaderboardAndStats();
   </script>
 </body>
 </html>

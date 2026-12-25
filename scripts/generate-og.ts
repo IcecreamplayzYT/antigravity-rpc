@@ -140,22 +140,27 @@ function formatCompact(n: number): string {
 
 async function fetchLiveStats(): Promise<{ hours: number; weeklyTokens: number }> {
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/antigrav_rpc_stats?select=*&limit=1`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
-    });
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/antigrav_leaderboard?select=weekly_tokens,total_seconds&limit=500`,
+      {
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` },
+      }
+    );
     if (res.ok) {
-      const rows = (await res.json()) as Array<{ total_hours?: number; weekly_tokens?: number }>;
-      if (rows[0]) {
+      const rows = (await res.json()) as Array<{ total_seconds?: number; weekly_tokens?: number }>;
+      if (rows.length > 0) {
+        const totalSecs = rows.reduce((sum, r) => sum + (Number(r.total_seconds) || 0), 0);
+        const totalToks = rows.reduce((sum, r) => sum + (Number(r.weekly_tokens) || 0), 0);
         return {
-          hours: Math.round(Number(rows[0].total_hours ?? 278)),
-          weeklyTokens: Number(rows[0].weekly_tokens ?? 88_300_000),
+          hours: Math.round(totalSecs / 3600),
+          weeklyTokens: totalToks,
         };
       }
     }
   } catch {
-    // Fallback to defaults if offline
+    // Fallback if offline
   }
-  return { hours: 278, weeklyTokens: 88_300_000 };
+  return { hours: 0, weeklyTokens: 0 };
 }
 
 function drawTextCentered(text: string, boxX: number, boxY: number, boxW: number, boxH: number, scale: number, c: RGBA) {
