@@ -20,8 +20,13 @@ export interface LiveTranscriptSnapshot {
     effort?: EffortLevel;
     state?: ActivityState;
     task?: string;
+    project?: string;
     mtimeMs: number;
 }
+/**
+ * Extracts a real project folder name when working inside `~/.gemini/antigravity/scratch/<project>/...`.
+ */
+export declare function extractScratchSubproject(text?: string): string | undefined;
 export declare function classifyPromptText(text?: string): {
     state: ActivityState;
     task: string;

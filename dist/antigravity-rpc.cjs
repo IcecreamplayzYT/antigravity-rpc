@@ -34781,7 +34781,8 @@ function buildDiscordActivity(rpcState, config, now = Date.now(), cycleSlot = 0,
   const totalTimeText = formatCumulativeTime(cumulativeSeconds);
   const weeklyText = formatWeeklyUsage(weeklyTokens, config.weeklyTokenLimit, rpcState.weeklyUsage);
   const rotation = [statusText];
-  if (config.showProject && rpcState.project && rpcState.project !== "workspace") {
+  const hiddenProjects = /* @__PURE__ */ new Set(["workspace", "scratch", "tmp", "temp", ".gemini"]);
+  if (config.showProject && rpcState.project && !hiddenProjects.has(rpcState.project.toLowerCase())) {
     rotation.push(`Working on ${rpcState.project}`);
   }
   rotation.push(totalTimeText, weeklyText);
@@ -34989,6 +34990,18 @@ function scanAntigravityHistory(now = Date.now()) {
     latestStepMs
   };
 }
+var GENERIC_PROJECTS = /* @__PURE__ */ new Set(["scratch", "workspace", "tmp", "temp", ".gemini", "antigravity"]);
+function extractScratchSubproject(text) {
+  if (!text) return void 0;
+  const m = text.match(/[/\\]scratch[/\\]([A-Za-z0-9._-]+)(?:[/\\]|["'\s,}]|$)/i);
+  if (m?.[1]) {
+    const candidate = m[1].trim();
+    if (candidate && !GENERIC_PROJECTS.has(candidate.toLowerCase()) && !/\.(7z|zip|tar|gz|json|md|txt|log)$/i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return void 0;
+}
 function classifyPromptText(text) {
   if (!text) return null;
   const trimmed = text.trim();
@@ -35047,8 +35060,12 @@ function readLiveSessionFromFilesystem(now = Date.now()) {
     let effort;
     let state;
     let task;
+    let project;
     for (const line of lines) {
       if (!line.trim()) continue;
+      if (!project) {
+        project = extractScratchSubproject(line);
+      }
       try {
         const obj = JSON.parse(line);
         if (!model && typeof obj.content === "string" && obj.content.includes("Model Selection")) {
@@ -35099,11 +35116,11 @@ function readLiveSessionFromFilesystem(now = Date.now()) {
             }
           }
         }
-        if (model && state) break;
+        if (model && state && project) break;
       } catch {
       }
     }
-    return { model, effort, state, task, mtimeMs: newestMtime };
+    return { model, effort, state, task, project, mtimeMs: newestMtime };
   } catch {
     return null;
   }
@@ -35164,7 +35181,14 @@ function mapToolToActivity(toolName) {
 }
 function mapHookEventToPatch(client, event, payload) {
   const cwd = payload.project_dir || payload.cwd || payload.workspacePaths?.[0] || process.env.GEMINI_PROJECT_DIR || process.cwd();
-  const project = import_node_path4.default.basename(cwd) || "workspace";
+  let project = import_node_path4.default.basename(cwd) || "workspace";
+  if (project.toLowerCase() === "scratch") {
+    const argsStr = payload.toolCall?.args ? JSON.stringify(payload.toolCall.args) : "";
+    const sub = extractScratchSubproject(cwd) || extractScratchSubproject(argsStr) || extractScratchSubproject(payload.prompt || payload.userMessage || payload.message);
+    if (sub) {
+      project = sub;
+    }
+  }
   const toolName = payload.toolCall?.name || payload.tool_name || payload.toolName;
   const fromPayload = parseModelIdentifier(payload.modelName || payload.model);
   const fromTranscript = readLatestModelFromTranscript(payload.transcriptPath);
@@ -35700,6 +35724,9 @@ async function runDaemon() {
       patch.state = live.state;
       if (live.task) patch.task = live.task;
     }
+    if (live?.project && (!state.project || state.project.toLowerCase() === "scratch" || state.project === "workspace")) {
+      patch.project = live.project;
+    }
     if (Object.keys(patch).length > 0) {
       state = { ...state, ...patch };
       updateState(patch);
@@ -35883,7 +35910,7 @@ function installSkillFiles(sourceSkillDir = REPO_SKILL_DIR, targets = [ANTIGRAVI
 
 // src/updater.ts
 var import_node_child_process3 = require("node:child_process");
-var CURRENT_VERSION = "1.5.2";
+var CURRENT_VERSION = "1.5.3";
 var GITHUB_REPO = "IcecreamplayzYT/antigravity-rpc";
 var GITHUB_LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 function normalizeVersion(v) {

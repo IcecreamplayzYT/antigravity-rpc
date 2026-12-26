@@ -218,6 +218,22 @@ export function scanAntigravityHistory(now = Date.now()) {
         latestStepMs,
     };
 }
+const GENERIC_PROJECTS = new Set(['scratch', 'workspace', 'tmp', 'temp', '.gemini', 'antigravity']);
+/**
+ * Extracts a real project folder name when working inside `~/.gemini/antigravity/scratch/<project>/...`.
+ */
+export function extractScratchSubproject(text) {
+    if (!text)
+        return undefined;
+    const m = text.match(/[/\\]scratch[/\\]([A-Za-z0-9._-]+)(?:[/\\]|["'\s,}]|$)/i);
+    if (m?.[1]) {
+        const candidate = m[1].trim();
+        if (candidate && !GENERIC_PROJECTS.has(candidate.toLowerCase()) && !/\.(7z|zip|tar|gz|json|md|txt|log)$/i.test(candidate)) {
+            return candidate;
+        }
+    }
+    return undefined;
+}
 export function classifyPromptText(text) {
     if (!text)
         return null;
@@ -287,9 +303,13 @@ export function readLiveSessionFromFilesystem(now = Date.now()) {
         let effort;
         let state;
         let task;
+        let project;
         for (const line of lines) {
             if (!line.trim())
                 continue;
+            if (!project) {
+                project = extractScratchSubproject(line);
+            }
             try {
                 const obj = JSON.parse(line);
                 if (!model && typeof obj.content === 'string' && obj.content.includes('Model Selection')) {
@@ -351,14 +371,14 @@ export function readLiveSessionFromFilesystem(now = Date.now()) {
                         }
                     }
                 }
-                if (model && state)
+                if (model && state && project)
                     break;
             }
             catch {
                 // Ignore partial first line
             }
         }
-        return { model, effort, state, task, mtimeMs: newestMtime };
+        return { model, effort, state, task, project, mtimeMs: newestMtime };
     }
     catch {
         return null;

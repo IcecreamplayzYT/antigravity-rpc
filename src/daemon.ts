@@ -106,6 +106,11 @@ export async function runDaemon(): Promise<void> {
       if (live.task) patch.task = live.task;
     }
 
+    // If current workspace is bare 'scratch' or generic, upgrade to real scratch subfolder project
+    if (live?.project && (!state.project || state.project.toLowerCase() === 'scratch' || state.project === 'workspace')) {
+      patch.project = live.project;
+    }
+
     if (Object.keys(patch).length > 0) {
       state = { ...state, ...patch };
       updateState(patch);

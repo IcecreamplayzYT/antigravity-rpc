@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { ActivityState, ClientType, RpcState } from './types.js';
 import { DAEMON_PID_FILE } from './paths.js';
 import { loadConfig, updateState } from './state.js';
-import { classifyPromptText, parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
+import { classifyPromptText, extractScratchSubproject, parseModelIdentifier, readLatestModelFromTranscript } from './scanner.js';
 import { spawnDaemonDetached } from './spawn.js';
 
 export interface HookPayload {
@@ -57,7 +57,17 @@ export function mapHookEventToPatch(
     payload.workspacePaths?.[0] ||
     process.env.GEMINI_PROJECT_DIR ||
     process.cwd();
-  const project = path.basename(cwd) || 'workspace';
+  let project = path.basename(cwd) || 'workspace';
+  if (project.toLowerCase() === 'scratch') {
+    const argsStr = payload.toolCall?.args ? JSON.stringify(payload.toolCall.args) : '';
+    const sub =
+      extractScratchSubproject(cwd) ||
+      extractScratchSubproject(argsStr) ||
+      extractScratchSubproject(payload.prompt || payload.userMessage || payload.message);
+    if (sub) {
+      project = sub;
+    }
+  }
   const toolName = payload.toolCall?.name || payload.tool_name || payload.toolName;
 
   // Resolve live model & effort from hook payload or transcript.jsonl tail

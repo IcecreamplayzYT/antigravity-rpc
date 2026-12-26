@@ -1,6 +1,6 @@
 {
   "name": "antigrav-rpc",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "Discord Rich Presence for Antigravity and Gemini CLI. Inspired by rar-file/claude-rpc.",
   "type": "module",
   "main": "./dist/index.js",

@@ -264,7 +264,25 @@ export interface LiveTranscriptSnapshot {
   effort?: EffortLevel;
   state?: ActivityState;
   task?: string;
+  project?: string;
   mtimeMs: number;
+}
+
+const GENERIC_PROJECTS = new Set(['scratch', 'workspace', 'tmp', 'temp', '.gemini', 'antigravity']);
+
+/**
+ * Extracts a real project folder name when working inside `~/.gemini/antigravity/scratch/<project>/...`.
+ */
+export function extractScratchSubproject(text?: string): string | undefined {
+  if (!text) return undefined;
+  const m = text.match(/[/\\]scratch[/\\]([A-Za-z0-9._-]+)(?:[/\\]|["'\s,}]|$)/i);
+  if (m?.[1]) {
+    const candidate = m[1].trim();
+    if (candidate && !GENERIC_PROJECTS.has(candidate.toLowerCase()) && !/\.(7z|zip|tar|gz|json|md|txt|log)$/i.test(candidate)) {
+      return candidate;
+    }
+  }
+  return undefined;
 }
 
 export function classifyPromptText(text?: string): { state: ActivityState; task: string } | null {
@@ -337,9 +355,13 @@ export function readLiveSessionFromFilesystem(now = Date.now()): LiveTranscriptS
     let effort: EffortLevel | undefined;
     let state: ActivityState | undefined;
     let task: string | undefined;
+    let project: string | undefined;
 
     for (const line of lines) {
       if (!line.trim()) continue;
+      if (!project) {
+        project = extractScratchSubproject(line);
+      }
       try {
         const obj = JSON.parse(line) as {
           role?: string;
@@ -406,13 +428,13 @@ export function readLiveSessionFromFilesystem(now = Date.now()): LiveTranscriptS
           }
         }
 
-        if (model && state) break;
+        if (model && state && project) break;
       } catch {
         // Ignore partial first line
       }
     }
 
-    return { model, effort, state, task, mtimeMs: newestMtime };
+    return { model, effort, state, task, project, mtimeMs: newestMtime };
   } catch {
     return null;
   }

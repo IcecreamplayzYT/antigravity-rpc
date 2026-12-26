@@ -297,7 +297,12 @@ export function buildDiscordActivity(
   const weeklyText = formatWeeklyUsage(weeklyTokens, config.weeklyTokenLimit, rpcState.weeklyUsage);
 
   const rotation = [statusText];
-  if (config.showProject && rpcState.project && rpcState.project !== 'workspace') {
+  const hiddenProjects = new Set(['workspace', 'scratch', 'tmp', 'temp', '.gemini']);
+  if (
+    config.showProject &&
+    rpcState.project &&
+    !hiddenProjects.has(rpcState.project.toLowerCase())
+  ) {
     rotation.push(`Working on ${rpcState.project}`);
   }
   rotation.push(totalTimeText, weeklyText);
